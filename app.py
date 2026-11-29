@@ -350,7 +350,12 @@ _RANK_CSS = """.rk{display:flex;align-items:center;gap:8px;height:28px}
 .rk:hover .rk-t{background:#EAF0FF}
 .rk:hover .rk-n{color:#4318FF}
 .ttl-r{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-.ttl-tot{font-size:22px;font-weight:900;line-height:1.05;white-space:nowrap}"""
+.ttl-tot{font-size:22px;font-weight:900;line-height:1.05;white-space:nowrap}\n.nm-h .sp-n{display:none}\n.narrow .nm-h .sp-n{display:block}
+.ty-wrap{display:flex;flex-direction:column;gap:12px}
+.ty-rw>.pn-sub{height:auto}
+.rw-bar{display:flex;align-items:center;gap:10px;margin:6px 0 0 0}
+.rw-st{font-size:12px;font-weight:700}
+.cap .rw-bar{display:none}"""
 
 def _split_bar(a, b, kind, p_=None, c_='#64748B', a_txt=None, b_txt=None):
     """Diagram batang terbelah 50 : 50. Segmen capaian (STU) berwarna MENGIKUTI PERSENTASE (hijau / kuning / merah; abu-abu bila n/a), segmen pembanding (Target / LM) biru.
@@ -364,7 +369,7 @@ def _split_bar(a, b, kind, p_=None, c_='#64748B', a_txt=None, b_txt=None):
 
 BSG_ONE_ROW = False   # True (Dashboard Dealer): tiap kelompok pie/grafik per Koordinator-Counter selalu 1 baris, berapapun jumlahnya
 
-def bsg_chart_rank(title, subtitle, rows, ideal=None, ideal_label='Ideal', unit='%', max_rows=None, fixed_color=None, ascending=False, parts=False, scale_max=None, total=None, total_color=None, note=None, split=None, split_total=None, split_a_txt=None, keep_order=False, lm_label='Bulan lalu', split_b_txt=None):
+def bsg_chart_rank(title, subtitle, rows, ideal=None, ideal_label='Ideal', unit='%', max_rows=None, fixed_color=None, ascending=False, parts=False, scale_max=None, total=None, total_color=None, note=None, split=None, split_total=None, split_a_txt=None, keep_order=False, lm_label='Bulan lalu', split_b_txt=None, hide_names=False, foot_html=''):
     """rows: list dict(name, val, label=None, tip=None, lm=None → penanda nilai bulan lalu pada batang, extra_html=None → keterangan kanan berwarna). split='target'|'lm' → baris berupa diagram batang terbelah (butuh rows[...]['a'] = STU & ['b'] = Target / LM; split_total=(a, b) untuk batang ringkasan). note = teks rumus kecil di bawah judul. Warna otomatis terhadap ideal (hijau ≥ ideal, kuning ≥ 85%, merah di bawahnya).
     parts=True → kembalikan (inner_html, css, tinggi) untuk digabung ke panel; False → (dokumen_iframe, tinggi)."""
     subtitle = ''   # keterangan di bawah judul grafik dihapus
@@ -395,7 +400,8 @@ def bsg_chart_rank(title, subtitle, rows, ideal=None, ideal_label='Ideal', unit=
         hdr = _hdr(title, '')
         if total is not None:
             hdr = f'<div class="ttl-r"><div class="ttl">{_esc(_ttl(title))}</div><div class="ttl-tot" style="color:{total_color or "#1E3A8A"}">{_esc(total)}</div></div><div style="height:6px"></div>'
-        inner = f'<div class="card">{hdr}{sm}{sb}</div>'; h = 56 + (68 if sm else 0) + 34 * len(rows)
+        _cc_ = ' nm-h' if hide_names is True else (' nm-1' if hide_names else '')   # nm-h = nama baris disembunyikan (ditulis sekali di kartu paling kiri); tampil kembali di layar sempit
+        inner = f'<div class="card{_cc_}">{hdr}{sm}{sb}{foot_html}</div>'; h = 56 + (68 if sm else 0) + 34 * len(rows) + (34 if foot_html else 0)
         return (inner, _RANK_CSS, h) if parts else (_bsg_frame(inner, css=_RANK_CSS), h)
     body = ''; has_x = any((r.get('extra') is not None or r.get('extra_html')) for r in rows)
     for i, r in enumerate(rows):
@@ -815,7 +821,8 @@ __H2C__
 var FN="__FNAME__";
 function fitTables(root){root.querySelectorAll('.pn-table').forEach(function(w){var t=w.querySelector('table');if(!t)return;t.style.zoom=1;t.style.width='max-content';
  var nat=t.getBoundingClientRect().width,av=w.clientWidth;if(nat>av+1){t.style.zoom=(av/nat).toFixed(4);}else{t.style.width=av+'px';}});}
-function fitCards(root){try{root.querySelectorAll('.pn-sub>.card,.pn-bottom>.card,.pn-charts>.card').forEach(function(c){c.style.zoom='';var w=c.getBoundingClientRect().width,B=270;if(w>0&&w<B-1){c.style.zoom=Math.max(0.92,w/B).toFixed(3);}});}catch(e){}}
+function fitCards(root){try{root.querySelectorAll('.pn-sub>.card,.pn-bottom>.card,.pn-charts>.card').forEach(function(c){c.style.zoom='';var w=c.getBoundingClientRect().width,B=270;if(w>0&&w<B-1){c.style.zoom=Math.max(0.92,w/B).toFixed(3);}});}catch(e){}
+  try{var g={};root.querySelectorAll('.pn-sub>.card.nm-h,.pn-sub>.card.nm-1').forEach(function(c){var h=c.querySelector('.ttl-r');if(!h)return;h.style.minHeight='';});root.querySelectorAll('.pn-sub>.card.nm-h,.pn-sub>.card.nm-1').forEach(function(c){var h=c.querySelector('.ttl-r');if(!h)return;var k=c.offsetTop;(g[k]=g[k]||[]).push(h);});Object.keys(g).forEach(function(k){var m=0;g[k].forEach(function(h){m=Math.max(m,h.offsetHeight);});g[k].forEach(function(h){h.style.minHeight=m+'px';});});}catch(e){}}
 function setFrameH(h){var fe=window.frameElement;if(!fe)return;var old=fe.getBoundingClientRect().height;if(Math.abs(old-h)<=2)return;var els=[],el=fe.parentElement,i=0;while(el&&el.children.length===1&&i<6){els.push(el);el=el.parentElement;i++;}els.forEach(function(e){e.style.height=h+'px';e.style.minHeight=h+'px';});fe.style.height=h+'px';fe.setAttribute('height',h);}
 var _fh={n:0,last:0,max:0,t:Date.now()};
 function fitHeight(){try{var c=document.getElementById('fit');var h=Math.ceil(c.getBoundingClientRect().height)+8;if(Math.abs(h-_fh.last)<=4)return;if(Date.now()-_fh.t>3000){_fh.t=Date.now();_fh.n=0;}_fh.max=Math.max(_fh.max,h);if(++_fh.n>6)h=_fh.max;_fh.last=h;setFrameH(h);}catch(e){}}
@@ -854,6 +861,23 @@ window.pnCap=async function(mode,sel){
   else{dl();st.style.color='#12A150';st.textContent='✅ '+FN+(sel?'_STU_SPK_ACC':'')+'.jpg berhasil diunduh!';setTimeout(function(){st.textContent='';},4500);}
  }catch(e){st.style.color='#DC2626';st.textContent='Gagal membuat gambar: '+e.message;}
 };
+window.pnCapRow=async function(mode,btn){
+ var rw=btn.closest('.ty-rw'),idx=rw.getAttribute('data-rw'),nm=(rw.getAttribute('data-nm')||'baris').replace(/[^a-zA-Z0-9_-]/g,'_'),st=rw.querySelector('.rw-st');st.style.color='#F97316';st.textContent='Memproses gambar HD...';
+ try{
+  if(typeof html2canvas==='undefined')throw new Error('html2canvas belum termuat (cek koneksi internet)');
+  var hold=document.getElementById('hold');hold.innerHTML='';
+  var c=document.getElementById('pn').cloneNode(true);c.removeAttribute('id');c.classList.remove('narrow');c.classList.add('cap');
+  var gr=c.querySelector('.pn-grid');if(gr)gr.remove();
+  c.querySelectorAll('.ty-rw').forEach(function(x){if(x.getAttribute('data-rw')!==idx)x.remove();});
+  hold.appendChild(c);fitCards(c);c.querySelectorAll('.card').forEach(function(x){x.style.zoom='';});await new Promise(function(r){setTimeout(r,120);});
+  var canvas=await html2canvas(hold,h2cO(hold));hold.innerHTML='';
+  function dl(){var a=document.createElement('a');a.href=canvas.toDataURL('image/jpeg',0.95);a.download=FN+'_'+nm+'.jpg';a.click();}
+  if(mode==='copy'){canvas.toBlob(async function(blob){try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+    st.style.color='#12A150';st.textContent='✅ Disalin (HD). Siap Ctrl+V';}catch(e){dl();st.style.color='#12A150';st.textContent='📥 Browser membatasi clipboard, gambar diunduh sebagai JPG.';}
+    setTimeout(function(){st.textContent='';},5000);},'image/png');}
+  else{dl();st.style.color='#12A150';st.textContent='✅ Diunduh';setTimeout(function(){st.textContent='';},4500);}
+ }catch(e){st.style.color='#DC2626';st.textContent='Gagal membuat gambar: '+e.message;}
+};
 window.pnCapCard=async function(mode,btn){
  var card=btn.closest('.card'),st=card.querySelector('.rv-st');st.style.color='#F97316';st.textContent='Memproses gambar HD...';
  try{
@@ -885,8 +909,17 @@ def _pn_bottom_html(bottom, cols=None):
             g = [c for c in b.get('group', []) if c]
             if not g: continue
             n = max(1, len(g)) if (BSG_ONE_ROW and not b.get('fixed')) else int(b.get('cols', 2)); rws = -(-len(g) // n)
-            htm.append(f'<div class="pn-sub" style="grid-template-columns:repeat({n},minmax(0,1fr))">' + ''.join(c[0] for c in g) + '</div>')
-            csl += [c[1] for c in g]; hs.append(rws * max(c[2] for c in g) + (rws - 1) * 12)
+            htm.append(f'<div class="pn-sub" style="grid-template-columns:{b.get("tpl") or f"repeat({n},minmax(0,1fr))"}">' + ''.join(c[0] for c in g) + '</div>')
+            csl += [c[1] for c in g]
+            if b.get('row_labels'):   # tiap baris type dibungkus sendiri + tombol Copy HD khusus baris itu
+                _tp_ = b.get('tpl') or f'repeat({n},minmax(0,1fr))'; _rl_ = b['row_labels']; _rh_ = ''
+                for _ri_ in range(rws):
+                    _lb_ = str(_rl_[_ri_]) if _ri_ < len(_rl_) else f'Baris {_ri_ + 1}'
+                    _rh_ += (f'<div class="ty-rw" data-rw="{_ri_}" data-nm="{_esc(_lb_)}">'
+                             f'<div class="pn-sub" style="grid-template-columns:{_tp_}">' + ''.join(c[0] for c in g[_ri_ * n:(_ri_ + 1) * n]) + '</div></div>')
+                htm[-1] = f'<div class="ty-wrap">{_rh_}</div>'
+                hs.append(rws * max(c[2] for c in g) + (rws - 1) * 12)
+            else: hs.append(rws * max(c[2] for c in g) + (rws - 1) * 12)
         else: htm.append(b[0]); csl.append(b[1]); hs.append(b[2])
     if not htm: return '', '', 0
     tpl = cols or f'repeat({len(htm)},minmax(0,1fr))'
@@ -8112,9 +8145,20 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                 _jb_fl_ty = lambda n_x: jb_f_l[jb_f_l['_jb'] == n_x.strip().upper()] if (jb_f_l is not None and not jb_f_l.empty and '_jb' in jb_f_l.columns) else pd.DataFrame()
                 df_ty_lm_jb = pd.DataFrame([_jb_ty_row(n_, _jb_fl_ty(n_)) for n_ in _jb_names])   # STU bulan lalu (periode sama) per dealer per type
                 _ty_tot_lm = _jb_ty_row(_dd_tot, jb_f_l[jb_f_l['_jb'].isin(_jb_up)] if (jb_f_l is not None and not jb_f_l.empty and '_jb' in jb_f_l.columns) else pd.DataFrame())
+                _TY_COPY_BTN = '<div class="rw-bar"><button class="btn" onclick="pnCapRow(\'copy\',this)">📸 Copy HD</button><span class="rw-st"></span></div>'   # tombol di dasar kartu STU
+                _TY_ORDER = {}   # urutan baris per type (mengikuti kartu STU: vs LM terbaik → terburuk) → dipakai SEMUA kartu agar nama cukup ditulis sekali di kiri
+                def _ty_reg(nm_t, r_lm):
+                    _TY_ORDER[nm_t] = {r_['name']: i_ for i_, r_ in enumerate(sorted(r_lm, key=lambda x_: x_['val'], reverse=True))}
+                    for r_ in r_lm: r_['n_w'] = 120   # nama hanya di kartu ini → kolom nama dilebarkan
+                    return r_lm
+                def _ty_ord(nm_t, r_lm):
+                    o_ = _TY_ORDER.get(nm_t, {}); r_lm.sort(key=lambda x_: o_.get(x_['name'], 10 ** 6)); return r_lm
                 def _jb_ty_charts():
                     """3 grafik (STU AT PREM | STU CLASSY | STU AT LPM): batang terbelah LM : STU per koordinator / counter. Diurut terbaik → terburuk."""
                     out_ = []
+                    _jb_nk_ = lambda n_x: jb_n_c[jb_n_c['_jb'] == n_x.strip().upper()] if (jb_n_c is not None and not jb_n_c.empty and '_jb' in jb_n_c.columns) else pd.DataFrame()
+                    df_ty_nt_i = pd.DataFrame([_jb_ty_row(n_, _jb_nk_(n_)) for n_ in _jb_names])   # NOTA per dealer/koor/salesman per type (periode sama dengan STU)
+                    _nt_ty_ = _jb_ty_row(_dd_tot, jb_n_c[jb_n_c['_jb'].isin(_jb_up)] if (jb_n_c is not None and not jb_n_c.empty and '_jb' in jb_n_c.columns) else pd.DataFrame())   # total NOTA per type: periode 1 s.d tanggal akhir, dealer & kelompok type sama dengan STU
                     for t_, nm_t in FOKUS_TYPE_4:
                         k_ = f'STU {t_}'
                         r_lm = []
@@ -8122,8 +8166,10 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                             nm_ = str(df_ty_jb_i.loc[i_, _NM_COL]); s_ = int(df_ty_jb_i.loc[i_, k_]); l_ = int(df_ty_lm_jb.loc[i_, k_])
                             if l_ > 0: r_lm.append({'name': nm_, 'val': s_ / l_ * 100.0, 'a': s_, 'b': l_, 'label': f'{s_ / l_ * 100.0 - 100.0:+.1f}%', 'extra': f'{l_:,}→{s_:,}', 'tip': f"<b>{_esc(nm_)}</b><br>{t_}: {s_:,} vs bulan lalu {l_:,}<br>Selisih <b>{s_ - l_:+,}</b> unit<br>Kenaikan <b>{s_ / l_ * 100.0 - 100.0:+.1f}%</b>"})
                             else: r_lm.append({'name': nm_, 'val': -1.0, 'a': s_, 'b': 0, 'label': 'n/a', 'extra': f'0→{s_:,}', 'tip': f"<b>{_esc(nm_)}</b><br>{t_}: {s_:,} · tidak ada pembanding bulan lalu"})
+                        _nm_nt_ = {str(df_ty_jb_i.loc[i_, _NM_COL]): int(df_ty_nt_i.loc[i_, k_]) for i_ in range(len(df_ty_jb_i))}
+                        for r_ in r_lm: r_['a_txt'] = f"{int(r_['a']):,} | {_nm_nt_.get(r_['name'], 0):,}"   # format STU | Nota
                         tot_s = int(df_ty_jb_f.iloc[-1][k_]); tot_l = int(_ty_tot_lm[k_]); lm_p = (tot_s / tot_l * 100.0) if tot_l > 0 else 100.0
-                        out_.append((lambda c_: c_)(bsg_chart_rank(f'STU {nm_t}', '', r_lm, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(tot_s, tot_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{lm_p - 100.0:+.1f}%', total_color=bsg_stat_color(lm_p, 100.0, 85.0))))
+                        out_.append((lambda c_: c_)(bsg_chart_rank(f'STU {nm_t}', '', _ty_reg(nm_t, r_lm), hide_names='first', foot_html=_TY_COPY_BTN, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(tot_s, tot_l), split_a_txt=f'{tot_s:,} | {int(_nt_ty_[k_]):,}', scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{lm_p - 100.0:+.1f}%', total_color=bsg_stat_color(lm_p, 100.0, 85.0))))
                     return out_
                 def _jb_ty_dbq_df(up_):   # database bulan ini milik grup dealer
                     return _jb_db[_jb_db['_jbk'].isin(up_)] if (not _jb_db.empty and up_) else pd.DataFrame()
@@ -8153,7 +8199,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                             if l_ > 0: r_lm.append({'name': nm_, 'val': s_ / l_ * 100.0, 'a': s_, 'b': l_, 'label': f'{s_ / l_ * 100.0 - 100.0:+.1f}%', 'extra': f'{l_:,}→{s_:,}', 'tip': f"<b>{_esc(nm_)}</b><br>DB {t_}: {s_:,} vs bulan lalu {l_:,}<br>Selisih <b>{s_ - l_:+,}</b> DB<br>Kenaikan <b>{s_ / l_ * 100.0 - 100.0:+.1f}%</b>"})
                             else: r_lm.append({'name': nm_, 'val': -1.0, 'a': s_, 'b': 0, 'label': 'n/a', 'extra': f'0→{s_:,}', 'tip': f"<b>{_esc(nm_)}</b><br>DB {t_}: {s_:,} · tidak ada pembanding bulan lalu"})
                         tot_s, _th = _ty_dbcnt(_ty_dbsub(_jb_db, _jb_up), t_); tot_l, _th2 = _ty_dbcnt(_ty_dbsub(_jb_db_lm, _jb_up), t_); lm_p = (tot_s / tot_l * 100.0) if tot_l > 0 else 100.0
-                        out_.append(bsg_chart_rank(f'DB {nm_t}', '', r_lm, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(tot_s, tot_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{lm_p - 100.0:+.1f}%', total_color=bsg_stat_color(lm_p, 100.0, 85.0)))
+                        out_.append(bsg_chart_rank(f'DB {nm_t}', '', _ty_ord(nm_t, r_lm), keep_order=True, hide_names=True, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(tot_s, tot_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{lm_p - 100.0:+.1f}%', total_color=bsg_stat_color(lm_p, 100.0, 85.0)))
                     return {'group': [c_ for c_ in out_ if c_], 'cols': 3}
                 def _jb_ty_dbq_bars():
                     """3 grafik (DB Quality AT PREM | CLASSY | AT LPM): kiri = DB Quality bulan ini, kanan = bulan lalu (HOT PROSPECT ÷ Database type tsb); angka tengah = selisih poin / persentase vs LM."""
@@ -8169,7 +8215,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                                          'tip': f"<b>{_esc(nm_)}</b> — DB Quality {t_}<br>Bulan ini <b>{p_c:.2f}%</b> (HOT {h_c:,} ÷ DB {n_c:,})<br>Bulan lalu <b>{p_l:.2f}%</b> (HOT {h_l:,} ÷ DB {n_l:,})<br>Selisih <b>{p_c - p_l:+.1f} pt</b>"})
                         n_c, h_c = _ty_dbcnt(_ty_dbsub(_jb_db, _jb_up), t_); n_l, h_l = _ty_dbcnt(_ty_dbsub(_jb_db_lm, _jb_up), t_)
                         t_c = (h_c / n_c * 100.0) if n_c else 0.0; t_l = (h_l / n_l * 100.0) if n_l else 0.0
-                        out_.append(bsg_chart_rank(f'DB Quality {nm_t}', '', r_lm, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(t_c, t_l), split_a_txt=f'{t_c:.1f}%', split_b_txt=f'{t_l:.1f}%', scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{t_c - t_l:+.1f} pt', total_color=(BSG_GRN if t_c >= t_l else BSG_RED)))
+                        out_.append(bsg_chart_rank(f'DB Quality {nm_t}', '', _ty_ord(nm_t, r_lm), keep_order=True, hide_names=True, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(t_c, t_l), split_a_txt=f'{t_c:.1f}%', split_b_txt=f'{t_l:.1f}%', scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{t_c - t_l:+.1f} pt', total_color=(BSG_GRN if t_c >= t_l else BSG_RED)))
                     return {'group': [c_ for c_ in out_ if c_], 'cols': 3}
                 if df_database_lm_alldlr is None or df_database_lm_alldlr.empty: st.info('ℹ️ Database bulan lalu belum diunggah (menu 📁 UPLOAD FILE › Data Operasional Dealer › Database Bulan Lalu). Grafik DB & DB Quality per type tampil "n/a" untuk pembanding bulan lalu.')
                 def _jb_ty_spk_charts():
@@ -8185,7 +8231,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                             if l_ > 0: r_lm.append({'name': nm_, 'val': s_ / l_ * 100.0, 'a': s_, 'b': l_, 'label': f'{s_ / l_ * 100.0 - 100.0:+.1f}%', 'extra': f'{l_:,}→{s_:,}', 'tip': f"<b>{_esc(nm_)}</b><br>SPK {t_}: {s_:,} vs bulan lalu {l_:,}<br>Selisih <b>{s_ - l_:+,}</b> SPK<br>Kenaikan <b>{s_ / l_ * 100.0 - 100.0:+.1f}%</b>"})
                             else: r_lm.append({'name': nm_, 'val': -1.0, 'a': s_, 'b': 0, 'label': 'n/a', 'extra': f'0→{s_:,}', 'tip': f"<b>{_esc(nm_)}</b><br>SPK {t_}: {s_:,} · tidak ada pembanding bulan lalu"})
                         tot_s, tot_l = int((_tgc == t_).sum()), int((_tgl == t_).sum()); lm_p = (tot_s / tot_l * 100.0) if tot_l > 0 else 100.0
-                        out_.append(bsg_chart_rank(f'SPK {nm_t}', '', r_lm, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(tot_s, tot_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{lm_p - 100.0:+.1f}%', total_color=bsg_stat_color(lm_p, 100.0, 85.0)))
+                        out_.append(bsg_chart_rank(f'SPK {nm_t}', '', _ty_ord(nm_t, r_lm), keep_order=True, hide_names=True, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=(tot_s, tot_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]), total=f'{lm_p - 100.0:+.1f}%', total_color=bsg_stat_color(lm_p, 100.0, 85.0)))
                     return {'group': [c_ for c_ in out_ if c_], 'cols': 3}
                 def _jb_ty_acc_charts():
                     """3 grafik (ACC% AT PREM | CLASSY | AT LPM): kiri = ACC% bulan ini, kanan = ACC% bulan lalu (periode sama), ACC% = disetujui ÷ (disetujui + ditolak) per dealer / koordinator (kapos) / salesman; angka kanan label = selisih poin vs LM (format sama dengan DB Quality per type)."""
@@ -8215,7 +8261,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                         ta_, tr_, _o = _acc_cnt(_tc, _tgc, t_); la_, lr_, _o2 = _acc_cnt(_tl, _tgl, t_)
                         t_c, t_l = _pc(ta_, tr_), _pc(la_, lr_)
                         both_ = (t_c is not None and t_l is not None)
-                        out_.append(bsg_chart_rank(f'ACC% {nm_t}', '', r_lm, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=((t_c if both_ else 0.0), (t_l if both_ else 0.0)), split_a_txt=_fx(t_c), split_b_txt=_fx(t_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]),
+                        out_.append(bsg_chart_rank(f'ACC% {nm_t}', '', _ty_ord(nm_t, r_lm), keep_order=True, hide_names=True, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, split='lm', split_total=((t_c if both_ else 0.0), (t_l if both_ else 0.0)), split_a_txt=_fx(t_c), split_b_txt=_fx(t_l), scale_max=max([r_['val'] for r_ in r_lm] + [115.0]),
                                                    total=(f'{t_c - t_l:+.1f} pt' if both_ else _fx(t_c)), total_color=((BSG_GRN if t_c >= t_l else BSG_RED) if both_ else '#64748B')))
                     return {'group': [c_ for c_ in out_ if c_], 'cols': 3}
                 def _jb_ty_grid():
@@ -8224,7 +8270,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     cols_ = [[c_ for c_ in col_ if c_] for col_ in cols_]
                     n_ = max([len(c_) for c_ in cols_] + [0])
                     if n_ == 0 or any(len(c_) != n_ for c_ in cols_): return {'group': [c_ for col_ in cols_ for c_ in col_], 'cols': 5, 'fixed': True}   # jaga-jaga bila ada grafik kosong
-                    return {'group': [cols_[k_][r_] for r_ in range(n_) for k_ in range(5)], 'cols': 5, 'fixed': True}
+                    return {'group': [cols_[k_][r_] for r_ in range(n_) for k_ in range(5)], 'cols': 5, 'fixed': True, 'tpl': 'minmax(0,1.3fr) repeat(4,minmax(0,1fr))', 'row_labels': ([t_ for t_, _n in _JB_TY3] if n_ == len(_JB_TY3) else [])}
                 bsg_panel_table(df_ty_jb_i, df_ty_jb_f, kol_ty_jb, _NM_COL, '_tot', 'Jember_Penjualan_By_Type', jdl_jb_ty, None, (), layout='stackm', bottom_fn=lambda: [_jb_ty_grid()], bottom_cols='minmax(0,1fr)', no_table=True)   # tabel dihapus; 4 baris type (AT PREMIUM, AT CLASSY ENTRY, AT CLASSY MID, AT LPM) x 5 kolom (STU, DB, DB Q, SPK, ACC% — semuanya vs bulan lalu)
                 _jb_sep(f'PRODUK NAIK / TURUN vs BULAN LALU — {_dd_scope} (1 s.d {tanggal_akhir} {periode_bulan_tahun})')
                 try:
@@ -8237,7 +8283,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                         components.html(_pdt_doc, height=_pdt_h, scrolling=False)
                         st.caption(f'ℹ️ Produk = kolom AF file Faktur (judul "{_pdt_ok["h_produk"]}"), dikelompokkan per type. LM = jumlah faktur bulan lalu pada periode yang sama · STU = jumlah faktur bulan ini (1 s.d {tanggal_akhir}) · NAIK / TURUN = selisih STU − LM (hijau ▲ naik, merah ▼ turun). Klik baris produk untuk melihat warna (kolom F Faktur, judul "{_pdt_ok["h_warna"]}") dengan angka yang sama. Tombol Copy (HD) menyalin gambar sesuai kondisi baris yang sedang dibuka.')
                 except Exception as _e_pdt: st.warning(f'Tabel produk naik / turun gagal ditampilkan: {_e_pdt}')
-                st.caption('ℹ️ STU = jumlah faktur (kredit + cash) periode berjalan. STU OTHERS = semua type di luar AT PREMIUM, AT CLASSY ENTRY, AT CLASSY MID, AT LPM (termasuk MOPED). Grafik diurut terbaik → terburuk; vs LM = STU ÷ STU bulan lalu periode sama. DB per type & DB Quality per type = per dealer / koordinator / salesman vs Database bulan lalu (periode tanggal sama, dari file Database Bulan Lalu di menu UPLOAD FILE); DB Quality = Database HOT PROSPECT (Data Type DEAL PROSPECT) ÷ total Database type tsb. SPK per type = jumlah SPK bulan ini vs SPK bulan lalu (periode tanggal sama). ACC% per type = SPK disetujui ÷ (disetujui + ditolak) dari file SPK, bulan ini vs bulan lalu (selisih dalam poin; ideal 50%). Semua grafik per dealer / koordinator / salesman sesuai pilihan.')
+                st.caption('ℹ️ STU = jumlah faktur (kredit + cash) periode berjalan. STU OTHERS = semua type di luar AT PREMIUM, AT CLASSY ENTRY, AT CLASSY MID, AT LPM (termasuk MOPED). Baris diurut terbaik → terburuk menurut STU vs LM (urutan sama di semua grafik; nama ditulis sekali di grafik STU; angka di batang STU = STU | Nota, Nota = jumlah baris file Nota pada type & periode yang sama); vs LM = STU ÷ STU bulan lalu periode sama. DB per type & DB Quality per type = per dealer / koordinator / salesman vs Database bulan lalu (periode tanggal sama, dari file Database Bulan Lalu di menu UPLOAD FILE); DB Quality = Database HOT PROSPECT (Data Type DEAL PROSPECT) ÷ total Database type tsb. SPK per type = jumlah SPK bulan ini vs SPK bulan lalu (periode tanggal sama). ACC% per type = SPK disetujui ÷ (disetujui + ditolak) dari file SPK, bulan ini vs bulan lalu (selisih dalam poin; ideal 50%). Semua grafik per dealer / koordinator / salesman sesuai pilihan.')
                 for _el_lb, _el_n, _el_nm in _EMP_DROP_LOG: st.caption(f'ℹ️ {_el_lb}: {_el_n:,} baris dibuang dari perhitungan karena nama salesman tidak ada di file Employee — ' + ', '.join(_el_nm[:8]) + (f' (+{len(_el_nm) - 8} lainnya)' if len(_el_nm) > 8 else ''))   # paling bawah sub menu Penjualan (di luar panel → tidak ikut tombol copy)
 
             with jt_mp:
