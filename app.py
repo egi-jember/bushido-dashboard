@@ -1068,6 +1068,8 @@ def bsg_render_reg_panel(sudah, belum, f_c, title, by_col='Koor', by_label='Koor
 _ARSIP_JSON = ['dealer_targets_saved.json', 'koor_targets_saved.json', 'kpi_targets_saved.json', 'libur_nasional.json', 'kpi_dashboard_manual.json', 'md_targets_saved.json']
 
 def _wib_now(): return datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=7)
+def _closing_day(): return _wib_now().day == 1   # tgl 1 (WIB) = hari closing: data yang dibaca = closing bulan sebelumnya; tarikan & update data baru berhenti, normal lagi tgl 2
+CLOSING_NOTE = '🔒 Tgl 1 = hari closing: dashboard menampilkan data closing bulan lalu, tarikan/update data baru dihentikan. Normal kembali mulai tgl 2.'
 
 def bsg_build_export_zip(info):
     """Kemas seluruh file sumber (saved_raw_files) + pengaturan target/libur/KPI manual + manifest ke 1 file zip.
@@ -2587,6 +2589,7 @@ def _tt_ts_fmt(ts_):
 
 def tiktok_trend_pull_ui():
     """Tombol ambil Trend TikTok (Apify) — dipasang di menu UPLOAD FILE, di bawah tombol Google Review."""
+    if _closing_day(): st.caption('🔒 Ambil Trend TikTok dihentikan tgl 1 (closing). Normal tgl 2.'); return
     if st.button('🔄 Ambil Trend TikTok (Apify)', key='btn_tt_apify', type='primary', use_container_width=True):
         with st.spinner('📡 Mengambil data TikTok Creative Center via Apify (±30-60 detik)...'):
             try: tiktok_trend_fetch(apify_token()); st.session_state['tt_msg'] = ''
@@ -2861,6 +2864,7 @@ def _rssm_xls_ok(data, jenis):
 
 def rssm_generate_ui(jenis):
     """Tombol ⚡ Generate Faktur / Nota di bawah kotak upload masing-masing."""
+    if _closing_day(): st.caption('🔒 Generate dihentikan tgl 1 (closing). Normal tgl 2.'); return
     msg_ = st.session_state.pop(f'rssm_msg_{jenis}', None)
     if msg_: (st.success if msg_[0] else st.error)(('✅ ' if msg_[0] else '⚠️ ') + msg_[1])
     if _rssm is None or not hasattr(_rssm, 'LAPORAN'): st.caption('⚡ Generate: file rssm_faktur.py (versi terbaru) belum ada di repo — letakkan di samping app.py.'); return
@@ -2972,7 +2976,7 @@ def _rssm_auto_runner():
         while True:
             try:
                 jd_ = load_json(RSSM_JADWAL_FILE)
-                if jd_.get('aktif'):
+                if jd_.get('aktif') and not _closing_day():
                     now_ = _wib_now(); today_ = now_.strftime('%Y-%m-%d'); mnow_ = now_.hour * 60 + now_.minute
                     for jam_ in _parse_jam(' '.join(jd_.get('jam', []))):
                         slot_ = f'{today_} {jam_}'; selisih_ = mnow_ - (int(jam_[:2]) * 60 + int(jam_[3:]))
@@ -3389,6 +3393,7 @@ GREV_HIST_FILE = os.path.join(UPLOAD_DIR, 'google_review_history.json')
 
 def grev_hist_record(vals, day=None, only_missing=False):
     """vals: {nama dealer: jumlah review}. Catat ke riwayat harian pada tanggal `day` (default hari ini WIB). Return True bila ada perubahan."""
+    if day is None and _closing_day(): return False   # tgl 1: tidak mencatat riwayat baru (data closing bulan lalu)
     day = day or _wib_now().strftime('%Y-%m-%d'); h_ = load_json(GREV_HIST_FILE); ch_ = False
     for d_, v_ in (vals or {}).items():
         if v_ is None or safe_int(v_) <= 0: continue
@@ -3548,6 +3553,7 @@ def bsg_chart_mydr_bars(rt_c):
 
 def apify_pull_grev():
     """Tarik jumlah review Google tiap dealer yang kolom URL GOOGLE-nya terisi (MASTER TARGET › KPI Dealer) → simpan ke R. G REV, G RATING & G REV UPDATE (+ riwayat harian)."""
+    if _closing_day(): return   # tgl 1: tidak ada tarikan baru
     _all_a = load_json(KPI_SAVED_FILE); _sd_a = _all_a.get('dealer', {}) or {}
     _urls = {str(n_): str((v_ or {}).get(KPI_URL_COL, '') or '').strip() for n_, v_ in _sd_a.items() if str((v_ or {}).get(KPI_URL_COL, '') or '').strip().lower().startswith('http')}
     for _dn0, _e0 in _sd_a.items():   # riwayat awal: angka tarikan sebelumnya dicatat pada tanggal tarikannya (bila belum tercatat) → angka harian langsung muncul di tarikan pertama
@@ -4112,6 +4118,7 @@ if menu_pilihan in (UPLOAD_TAB, UPLOAD_MD_TAB):   # UPLOAD FILE = data dari deal
                 st.markdown('<div style="font-size:14px;margin-bottom:6px;">Google Review hari ini</div>', unsafe_allow_html=True)
                 if not _tok_ok: st.warning('Token Apify belum diisi — isi pada kotak ⚙️ Token Apify (satu token untuk Google Review & Trend TikTok).')
                 elif not _ap_urls: st.info('Belum ada dealer dengan URL GOOGLE (isi di MASTER TARGET › KPI Dealer).')
+                elif _closing_day(): st.caption('🔒 Tarik Google Review dihentikan tgl 1 (closing). Normal tgl 2.')
                 elif st.button('🔄 Tarik Google Review hari ini (Apify)', key='btn_apify_grev', type='primary', use_container_width=True):
                     apify_pull_grev(); st.rerun()
                 _ap_last = []
@@ -4531,6 +4538,12 @@ def assign_koor_and_sales(df, col_idx_override=None, tracker=None, koor_col_name
                 return kr_val
             return 'LAIN-LAIN'
         df[koor_col_name] = _memo_apply(df['Salesman_Clean'], map_kr)
+        def _is_fz(s):   # True bila koordinator berasal dari kemiripan nama >= 92% (bukan nama persis / tanpa spasi di Lookup)
+            if not s or pd.isna(s): return False
+            if clean_str(mapping_salesman_koor.get(s, '')) not in ('', 'NAN', 'NONE', '-', 'LAIN-LAIN'): return False
+            a_ = alnum_str(s)
+            return (a_ not in _an_kr) and bool(_fz_cache.get(a_))
+        df['_koor_fz'] = _memo_apply(df['Salesman_Clean'], _is_fz)
         df = apply_koor_dealer_aware(df, koor_col_name)   # koordinator disesuaikan dengan dealer baris (dealer lebih dulu, salesman → koordinator kemudian)
     else: df['Salesman_Clean'], df[koor_col_name] = None, 'LAIN-LAIN'
     return df
@@ -4834,6 +4847,11 @@ def apply_koor_dealer_lock(df_x, dlr_col, koor_col='Koor'):
     if df_x is None or not hasattr(df_x, 'columns') or df_x.empty or dlr_col not in df_x.columns or koor_col not in df_x.columns: return df_x
     kr_ = df_x[koor_col].map(_koor_lock_dealer)
     m_ = kr_.notna()
+    if '_koor_fz' in df_x.columns:   # koordinator dari nama MIRIP (mis. FAISOL ≈ FAIZOL): jangan memindah dealer. Bila dealer baris (hasil Point Code) beda dengan dealer kunci koordinator → koordinator dibatalkan.
+        fz_ = df_x['_koor_fz'].fillna(False).astype(bool); pj_ = (df_x[dlr_col] == 'SIP PANJI') & (kr_ == 'SIP BESUKI')   # file Panji memang memuat baris Besuki → tetap seperti semula
+        bad_ = m_ & fz_ & (kr_ != df_x[dlr_col]) & ~pj_
+        if bad_.any(): df_x.loc[bad_, koor_col] = 'LAIN-LAIN'
+        m_ = m_ & (~fz_ | pj_)
     if m_.any(): df_x.loc[m_, dlr_col] = kr_[m_]
     return df_x
 for _lk_df, _lk_dc, _lk_kc in [(df_database, 'Nama_Dealer_Clean', 'Koor'), (df_database_alldlr, 'Nama_Dealer_Clean', 'Koor'), (df_faktur, 'Nama Dealer', 'Koor'), (df_faktur_all, 'Nama Dealer', 'Koor'), (df_faktur_kontribusi, 'Nama Dealer', 'Koor'),
@@ -5267,6 +5285,8 @@ for dc in [df_faktur_all, df_faktur, df_nota, df_spk, df_database]:
         current_year = int(dc['tahun'].dropna().max())
         current_month = int(dc[dc['tahun'] == current_year]['bulan'].dropna().max())
         break
+if _closing_day() and not ARCHIVE_MODE:   # tgl 1 → bulan analisa = bulan kalender sebelumnya (closing)
+    current_month, current_year = (today_wib.month - 1, today_wib.year) if today_wib.month > 1 else (12, today_wib.year - 1)
 last_month, last_month_year = (current_month - 1, current_year) if current_month > 1 else (12, current_year - 1)
 NAMA_BULAN_ID = {1: 'Januari', 2: 'Februari', 3: 'Maret', 4: 'April', 5: 'Mei', 6: 'Juni', 7: 'Juli', 8: 'Agustus', 9: 'September', 10: 'Oktober', 11: 'November', 12: 'Desember'}
 nama_bulan_curr = NAMA_BULAN_ID.get(current_month, 'Oktober')
@@ -5274,8 +5294,10 @@ periode_bulan_tahun = f'{nama_bulan_curr} {current_year}'
 
 max_day_in_month = pycal.monthrange(current_year, current_month)[1]
 default_day_today = min(today_wib.day, max_day_in_month)
+if _closing_day() and not ARCHIVE_MODE: default_day_today = max_day_in_month   # tgl 1: tampilkan sampai akhir bulan closing
 if ARCHIVE_MODE and ARCHIVE_META.get('tanggal_akhir'): default_day_today = min(max(1, int(ARCHIVE_META['tanggal_akhir'])), max_day_in_month)
 st.sidebar.markdown('### 📅 Periode Analisa')
+if _closing_day() and not ARCHIVE_MODE: st.sidebar.info(CLOSING_NOTE)
 tgl_kal_pilihan = st.sidebar.date_input('Pilih Tanggal Akhir Periode (Kalender):', value=datetime.date(current_year, current_month, default_day_today), min_value=datetime.date(current_year, current_month, 1), max_value=datetime.date(current_year, current_month, max_day_in_month), format='DD/MM/YYYY')
 tanggal_akhir = int(tgl_kal_pilihan[-1].day) if isinstance(tgl_kal_pilihan, (tuple, list)) and len(tgl_kal_pilihan) > 0 else (int(tgl_kal_pilihan.day) if hasattr(tgl_kal_pilihan, 'day') else default_day_today)
 max_day_last_month = pycal.monthrange(last_month_year, last_month)[1]
