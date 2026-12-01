@@ -3412,14 +3412,14 @@ _ID_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Ag
 
 GREV_JUMP_MAX = 50   # PATCH: tambahan review > 50 per dealer per tarikan dianggap lonjakan tidak wajar (listing digabung / URL berubah) → tidak ikut dijumlah di grafik harian & rata-rata
 
-def grev_daily_month(names, year=None, month=None, hist=None):
+def grev_daily_month(names, year=None, month=None, hist=None, upto=None):
     """Review Google PER TANGGAL (1 s.d akhir bulan) per dealer = review pada tanggal itu − review pada tarikan sebelumnya.
     Return (ndays, year, month, {nama: [None | (selisih, jarak_hari, review_hari_itu, tgl_pembanding) per tanggal]}). None = tidak ada tarikan / belum terjadi.
     Jarak > 1 hari = tidak ada tarikan di antaranya → selisih adalah akumulasi beberapa hari (ditandai *). Jarak > 7 hari tidak dihitung."""
     import calendar as _cal
     h_ = hist if hist is not None else load_json(GREV_HIST_FILE); now_ = _wib_now()
     year, month = year or now_.year, month or now_.month
-    nd_ = _cal.monthrange(year, month)[1]; today_ = now_.strftime('%Y-%m-%d'); out = {}
+    nd_ = _cal.monthrange(year, month)[1]; today_ = upto or now_.strftime('%Y-%m-%d'); out = {}   # upto = tanggal akhir periode pilihan sidebar (YYYY-MM-DD); kosong = hari ini
     for n_ in names or []:
         k_ = str(n_).strip().upper(); e_ = h_.get(k_)
         if not e_:
@@ -3498,7 +3498,10 @@ def _bsg_daily_bars(title, yr_, mo_, nd_, days_, note_, today_, none_tip, bar_cl
 
 def bsg_chart_grev_bars(names):
     """Grafik batang 'Daily Google Review': tambahan review per tanggal (jumlah semua dealer pada panel). Sumber: riwayat tarikan Google Review."""
-    nd_, yr_, mo_, data_ = grev_daily_month(names)
+    try: _sy_, _sm_, _sd_ = int(current_year), int(current_month), int(tanggal_akhir)   # periode analisa yang dipilih di sidebar
+    except Exception: _sy_ = _sm_ = _sd_ = None
+    _upto_ = f'{_sy_:04d}-{_sm_:02d}-{_sd_:02d}' if _sy_ else None
+    nd_, yr_, mo_, data_ = grev_daily_month(names, _sy_, _sm_, upto=_upto_)
     names = [n_ for n_ in (names or []) if n_ in data_]
     if not names: return None
     now_ = _wib_now(); days_ = []
@@ -3513,7 +3516,8 @@ def bsg_chart_grev_bars(names):
         days_.append((tot_, acc_, tip_))
     n_ = sum(1 for d_ in days_ if d_ is not None)
     note_ = (f'{_ID_BULAN[mo_ - 1]} {yr_} · tambahan review per tanggal ({n_} hari tercatat)' if n_ else 'Riwayat harian belum ada — tarik Google Review (menu Upload File) setiap hari agar grafik terisi.')
-    return _bsg_daily_bars('Daily Google Review', yr_, mo_, nd_, days_, note_, (now_.year, now_.month, now_.day), 'Belum ada tarikan Google Review')
+    _mk_ = (yr_, mo_, _sd_) if _sy_ else (now_.year, now_.month, now_.day)   # penanda oranye = tanggal akhir periode pilihan
+    return _bsg_daily_bars('Daily Google Review', yr_, mo_, nd_, days_, note_, _mk_, 'Belum ada tarikan Google Review', leg_today=('Hari ini' if _mk_ == (now_.year, now_.month, now_.day) else 'Tgl akhir periode'))
 
 def bsg_chart_mydr_bars(rt_c):
     """Grafik batang 'Y On Daily Rating': jumlah rating yang BERHASIL diinput dealer per tanggal (kolom 'Tgl Input Rating' pada file Rating),
