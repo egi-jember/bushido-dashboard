@@ -436,7 +436,7 @@ def bsg_chart_rank(title, subtitle, rows, ideal=None, ideal_label='Ideal', unit=
 # ---------------------------------------------------------------- 4. donut ----
 BSG_PAL = ['#2563EB', '#12A150', '#DC2626', '#F97316'] * 3   # hanya 4 warna: biru, hijau, merah, orange
 
-def bsg_chart_donut(title, subtitle, items, center_label='Total', parts=False, keep_zero=False, prev=None, prev_note='bulan lalu (periode sama)', legend_unit=None, center_cmp=None, share=None):
+def bsg_chart_donut(title, subtitle, items, center_label='Total', parts=False, keep_zero=False, prev=None, prev_note='bulan lalu (periode sama)', legend_unit=None, center_cmp=None, share=None, foot_html='', foot_h=0):
     """items: list (label, value, color). center_cmp=(persen_sekarang, persen_bulan_lalu) → tengah donut menampilkan panah naik (hijau) / turun (merah). Donut tebal: label, nilai & persen berada DI DALAM potongan (tanpa legenda)."""
     import math
     subtitle = ''   # keterangan di bawah judul grafik dihapus
@@ -514,8 +514,8 @@ def bsg_chart_donut(title, subtitle, items, center_label='Total', parts=False, k
                    f'<text {ff} x="{CX}" y="{CY + 23}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3B5BC8">{_esc(center_label)}</text>')
     svg = (f'<svg class="dc" width="250" height="250" viewBox="0 0 200 200"><circle cx="{CX}" cy="{CY}" r="{RM}" fill="none" stroke="#E3EAFF" stroke-width="{RO - RI}"/>{segs}{labs}'
            f'{ctr_svg}</svg>')
-    inner = f'<div class="card">{_hdr(title, subtitle)}<div class="dw">{svg}</div>{lg_html}{cmp_html}</div>'
-    h = 48 + 250 + ((54 if share is not None else 30) if prev is not None else 0) + (22 if zero else 0) + ((len(all_its) * 23 + 16) if legend_unit else 0)
+    inner = f'<div class="card">{_hdr(title, subtitle)}<div class="dw">{svg}</div>{lg_html}{cmp_html}{foot_html}</div>'
+    h = 48 + 250 + ((54 if share is not None else 30) if prev is not None else 0) + (22 if zero else 0) + ((len(all_its) * 23 + 16) if legend_unit else 0) + int(foot_h)
     if parts: return inner, css, h
     return _bsg_frame(inner, css=css), h
 
@@ -797,7 +797,7 @@ _PN_CSS = """
 .L-charts .pn-charts{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .narrow .pn-grid{grid-template-columns:minmax(0,1fr) !important}
 .narrow .pn-charts{grid-template-columns:minmax(0,1fr) !important}
-.cap-only{display:none}.cap .cap-only{display:block}.cap .nocap{display:none !important}
+.cap-only{display:none}.cap .cap-only{display:block}.cap .nocap{display:none !important}.cap-btn .nocapb{display:none !important}
 .cap *{animation:none !important;transition:none !important}
 .pn-banner{background:linear-gradient(90deg, #4318FF 0%, #3B6BFF 100%);color:#fff;font-size:16px;font-weight:800;padding:10px 14px;border-radius:8px;margin-bottom:14px;letter-spacing:.3px}
 .tb{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
@@ -850,7 +850,7 @@ window.pnCap=async function(mode,sel){
  try{
   if(typeof html2canvas==='undefined')throw new Error('html2canvas belum termuat (cek koneksi internet)');
   var hold=document.getElementById('hold');hold.innerHTML='';
-  var c=document.getElementById('pn').cloneNode(true);c.removeAttribute('id');c.classList.remove('narrow');c.classList.add('cap');
+  var c=document.getElementById('pn').cloneNode(true);c.removeAttribute('id');c.classList.remove('narrow');c.classList.add('cap');c.classList.add('cap-btn');
   if(sel){var br=c.querySelector('.pn-btnrow');if(br){while(br.nextSibling)br.nextSibling.remove();br.remove();}}
   hold.appendChild(c);redrawCharts(c);fitTables(c);fitCards(c);c.querySelectorAll('.card').forEach(function(x){x.style.zoom='';});stretch(c);await svgFix(c);await new Promise(function(r){setTimeout(r,120);});
   var canvas=await html2canvas(hold,h2cO(hold));hold.innerHTML='';
@@ -929,10 +929,11 @@ def _pn_bottom_html(bottom, cols=None):
 
 _PANEL_REG = {}   # nama_file → dokumen HTML panel yang dirender pada run ini
 
-def bsg_panel(table_html, charts, layout, title, file_label, cap_header='', n_rows=0, cap_width=1480, footer_html='', bottom=None, bottom_cols=None, chart_cols=None, grid_cols=None, bottom_left=False):
+def bsg_panel(table_html, charts, layout, title, file_label, cap_header='', n_rows=0, cap_width=1480, footer_html='', bottom=None, bottom_cols=None, chart_cols=None, grid_cols=None, bottom_left=False, bottom_nocap=False):
     """charts: list (inner_html, css, tinggi). layout: 'side' (tabel kiri, grafik kanan) | 'stack' (tabel atas, grafik bawah) | 'charts' (hanya grafik)."""
     charts = [c for c in (charts or []) if c]
     bt_html, bt_css, bt_h = _pn_bottom_html(bottom, bottom_cols)
+    if bottom_nocap and bt_html: bt_html = f'<div class="nocapb">{bt_html}</div>'   # bagian bawah (mis. kurva) tidak ikut gambar tombol Copy / Download HD
     css_all = '\n'.join(dict.fromkeys([c[1] for c in charts] + ([bt_css] if bt_css else [])))
     ch_html = ''.join(c[0] for c in charts)
     tbl = f'<div class="pn-table">{table_html}</div>' if table_html else ''
@@ -948,7 +949,7 @@ def bsg_panel(table_html, charts, layout, title, file_label, cap_header='', n_ro
     else: body_h = max([c[2] for c in charts]) if charts else 0
     if bt_h: body_h += bt_h + 12
     doc = (_PN_DOC.replace('__BASE__', _BSG_BASE_CSS).replace('__PNCSS__', _PN_CSS.replace('__CAPW__', str(int(cap_width)))).replace('__CHARTCSS__', css_all)
-           .replace('__LAYOUT__', {'side': 'L-side', 'side2': 'L-side L-side2', 'side2s': 'L-side L-side2 L-leg', 'stack': 'L-stack', 'stack_eq': 'L-stack L-eq', 'stack_c': 'L-stack L-cmp', 'side2c': 'L-side L-side2 L-cmp L-mini', 'side2d': 'L-side L-side2 L-cmp L-mini L-stretch', 'stackm': 'L-stack L-mini', 'sidecm': 'L-side L-cmp L-mini L-tight', 'sidecmx': 'L-side L-cmp L-mini L-tight L-stretch', 'stack1': 'L-stack L-one', 'stack3': 'L-stack3', 'stack3s': 'L-stack3 L-leg', 'charts': 'L-charts'}.get(layout, 'L-stack')).replace('__CAPHDR__', f'<div class="cap-only" style="margin-bottom:12px">{cap_header}</div>' if cap_header else '')
+           .replace('__LAYOUT__', {'side': 'L-side', 'side2': 'L-side L-side2', 'side2s': 'L-side L-side2 L-leg', 'stack': 'L-stack', 'stack_eq': 'L-stack L-eq', 'stack_c': 'L-stack L-cmp', 'side2c': 'L-side L-side2 L-cmp L-mini', 'side2d': 'L-side L-side2 L-cmp L-mini L-stretch', 'stackm': 'L-stack L-mini', 'stackmd': 'L-stack L-mini L-stretch', 'sidecm': 'L-side L-cmp L-mini L-tight', 'sidecmx': 'L-side L-cmp L-mini L-tight L-stretch', 'stack1': 'L-stack L-one', 'stack3': 'L-stack3', 'stack3s': 'L-stack3 L-leg', 'charts': 'L-charts'}.get(layout, 'L-stack')).replace('__CAPHDR__', f'<div class="cap-only" style="margin-bottom:12px">{cap_header}</div>' if cap_header else '')
            .replace('__TITLE__', _esc(title)).replace('__TABLE__', tbl).replace('__CHARTS__', ch_html).replace('__BOTTOM__', bt_html)
            .replace('__GRIDSTYLE__', (' style="' + (f'grid-template-columns:{grid_cols};' if grid_cols else '') + ('align-items:stretch' if bottom_left else '') + '"' if (grid_cols or bottom_left) else '')).replace('__CHSTYLE__', (f' style="grid-template-columns:{chart_cols}"' if chart_cols else '')).replace('__TIPJS__', _BSG_TIPJS)
            .replace('__H2C__', _H2C_JS).replace('__FNAME__', re.sub(r'[^a-zA-Z0-9_-]', '_', file_label)))
@@ -957,7 +958,7 @@ def bsg_panel(table_html, charts, layout, title, file_label, cap_header='', n_ro
     return doc, int(body_h + 62 + (110 if footer_html else 0))
 
 
-def bsg_panel_table(df_items, df_full, columns, name_col, metric_col, key_suffix, title_text, chart_fn=None, chart_args=(), layout='side', wrap_first=False, highlight_names=None, cap_header='', footer_html='', bottom_fn=None, bottom_args=(), bottom_cols=None, chart_cols=None, grid_cols=None, bottom_left=False, no_table=False, note_html=''):
+def bsg_panel_table(df_items, df_full, columns, name_col, metric_col, key_suffix, title_text, chart_fn=None, chart_args=(), layout='side', wrap_first=False, highlight_names=None, cap_header='', footer_html='', bottom_fn=None, bottom_args=(), bottom_cols=None, chart_cols=None, grid_cols=None, bottom_left=False, no_table=False, note_html='', bottom_nocap=False):
     """Tabel ringkas + grafik pendamping dalam SATU panel; tombol Copy/Download menangkap tabel dan semua grafik (HD)."""
     if df_full is None or df_full.empty: return
     if df_items is not None and name_col in df_items.columns: df_items = df_items[~df_items[name_col].map(is_hidden_koor)].reset_index(drop=True)   # Shop Manager: tetap dihitung, tidak ditampilkan
@@ -973,7 +974,7 @@ def bsg_panel_table(df_items, df_full, columns, name_col, metric_col, key_suffix
     dom_id = 'PN_' + re.sub(r'[^a-zA-Z0-9]', '_', key_suffix)
     tbl = '' if no_table else build_compact_html_string(df_items, df_full, columns, name_col, metric_col, dom_id, ultra_compact=True, title_text=None, highlight_names=highlight_names, wrap_first=wrap_first)
     if note_html and tbl: tbl += f'<div style="width:0;min-width:100%;box-sizing:border-box;margin-top:8px;">{note_html}</div>'   # catatan tepat di bawah tabel (lebar mengikuti tabel)
-    doc, h = bsg_panel(tbl, charts, layout if (charts or layout.startswith('stack_c')) else 'stack', title_text, key_suffix, cap_header, n_rows=len(df_full) + (2 if (note_html and tbl) else 0), footer_html=footer_html, bottom=bottom, bottom_cols=bottom_cols, chart_cols=chart_cols, grid_cols=grid_cols, bottom_left=bottom_left)
+    doc, h = bsg_panel(tbl, charts, layout if (charts or layout.startswith('stack_c')) else 'stack', title_text, key_suffix, cap_header, n_rows=len(df_full) + (2 if (note_html and tbl) else 0), footer_html=footer_html, bottom=bottom, bottom_cols=bottom_cols, chart_cols=chart_cols, grid_cols=grid_cols, bottom_left=bottom_left, bottom_nocap=bottom_nocap)
     components.html(doc, height=h, scrolling=False)
 
 def bsg_panel_charts(title, charts, file_label, chart_cols=None):
@@ -7332,6 +7333,51 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                 st.markdown(f'<div class="section-title">{jdl_jb}</div>', unsafe_allow_html=True)
                 _cap_jb = f'<div style="font-size:30px;font-weight:800;color:#4318FF;margin-bottom:4px;line-height:1.1;">DASHBOARD DEALER — {_dd_lbl} (1 s.d {tanggal_akhir} {periode_bulan_tahun})</div>' + ((_bm1_html + _bm2_html).replace('class="bmk-grid"', 'class="bmk-grid" style="grid-template-columns:repeat(7,minmax(0,1fr))"') + _bm3_html if _bm_slot is not None else '')   # kartu Benchmark KPI (2 baris) ikut tertangkap tombol Copy / Download HD
                 _jb_rh = {'v': 0}   # tinggi alami grafik kanan (diisi _jb_growth_chart, dibaca _jb_bottom)
+                def _jb_hot_cards():   # [grafik batang Hot Prospect harian, pie status Hot Prospect] untuk scope dashboard (dealer / koordinator / MDS); aturan status sama dgn tabel Hot Prospect
+                    try:
+                        import hashlib as _hl_, calendar as _cal_
+                        _d_ = df_database_alldlr
+                        if _d_ is None or _d_.empty or not {'Nama_Dealer_Clean', 'hari', 'bulan', 'tahun', 'Data_Type_Clean', 'Salesman_Clean'}.issubset(_d_.columns): _d_ = pd.DataFrame()
+                        if not _d_.empty:
+                            _d_ = _d_[(_d_['bulan'] == current_month) & (_d_['tahun'] == current_year) & (_d_['hari'] <= tanggal_akhir) & (_d_['Data_Type_Clean'] == 'DEAL PROSPECT')]
+                            _d_ = _dd_apply(_d_, 'Nama_Dealer_Clean')
+                        _cn_c = next((c_ for c_ in _d_.columns if alnum_str(c_) == 'CUSTOMERNAME'), None) if not _d_.empty else None
+                        _im_c = (next((c_ for c_ in _d_.columns if alnum_str(c_) == 'INTERESTMOTOR'), (_d_.columns[11] if _d_.shape[1] > 11 else None))) if not _d_.empty else None
+                        _store_ = load_json(HOT_HASIL_FILE); _recs_, _seen_ = [], set()
+                        if not _d_.empty:
+                            for _, r_ in _d_.sort_values(['Salesman_Clean', 'hari']).iterrows():
+                                tp_ = r_['Tanggal_Parsed'] if 'Tanggal_Parsed' in _d_.columns else None
+                                tg_ = tp_.strftime('%d/%m/%Y') if (tp_ is not None and not pd.isna(tp_)) else f"{int(r_['hari']):02d}/{current_month:02d}/{current_year}"
+                                nm_ = (clean_str(r_[_cn_c]) if _cn_c else '') or '-'; mn_ = (clean_str(r_[_im_c]) if _im_c else '') or '-'
+                                dl_ = str(_dd_dealer) if _dd_dealer != 'SEMUA DEALER' else str(r_['Nama_Dealer_Clean'])   # kunci hasil = dealer terpilih (sama dgn tabel Hot Prospect); level MDS → dealer tiap baris
+                                k_ = '|'.join([dl_, clean_str(r_['Salesman_Clean']), nm_, tg_, mn_])
+                                if k_ in _seen_: continue
+                                _seen_.add(k_)
+                                inv_ = (clean_str(r_['STU']) == 'STU') if 'STU' in _d_.columns else False   # sudah muncul di Faktur (KTP cocok) = STU
+                                try: dt0_ = pd.Timestamp(tp_).date() if (tp_ is not None and not pd.isna(tp_)) else datetime.date(int(current_year), int(current_month), int(r_['hari']))
+                                except Exception: dt0_ = datetime.date(int(current_year), int(current_month), int(r_['hari']))
+                                _recs_.append((int(r_['hari']), 'STU' if inv_ else (_store_.get(k_) if _store_.get(k_) in HOT_HASIL_OPTS else 'FU'), max(0, (_wib_now().date() - dt0_).days)))   # (tgl input, status, umur hari ini)
+                        yr_, mo_, last_ = int(current_year), int(current_month), int(tanggal_akhir); nd_ = _cal_.monthrange(yr_, mo_)[1]
+                        _byd_ = {}
+                        for d_, st_, _ag_ in _recs_: _byd_.setdefault(d_, {}); _byd_[d_][st_] = _byd_[d_].get(st_, 0) + 1
+                        days_ = []
+                        for i_ in range(nd_):
+                            dn_ = i_ + 1
+                            if dn_ > last_: days_.append(None); continue
+                            sd_ = _byd_.get(dn_, {}); n_ = sum(sd_.values())
+                            days_.append((n_, False, f'<b>Tgl {dn_} {_ID_BULAN[mo_ - 1]}</b><br>Hot Prospect <b>{n_:,}</b>' + (('<br>' + ' · '.join(f'{o_} {sd_[o_]:,}' for o_ in HOT_HASIL_OPTS if sd_.get(o_))) if n_ else '')))
+                        bar_ = _bsg_daily_bars('Hot Prospect Harian', yr_, mo_, nd_, days_, f'{_ID_BULAN[mo_ - 1]} {yr_} · Hot Prospect per tanggal input · total {len(_recs_):,}', (yr_, mo_, last_), 'Belum ada Hot Prospect pada tanggal ini', leg_main='Hot Prospect', plus=False, leg_today='Tgl akhir periode', leg_acc=False, basis=170)
+                        _cnt_ = {o_: sum(1 for _d2_, s2_, _a2_ in _recs_ if s2_ == o_) for o_ in HOT_HASIL_OPTS}
+                        _fu_age_ = [a_ for _d3_, s3_, a_ in _recs_ if s3_ == 'FU']; _nfu_ = len(_fu_age_)   # umur Hot FU dihitung dari TANGGAL HARI INI
+                        _bk_ = [('> 6 hari', sum(1 for a_ in _fu_age_ if a_ > 6), '#DC2626'), ('3 – 6 hari', sum(1 for a_ in _fu_age_ if 3 <= a_ <= 6), '#F59E0B'), ('0 – 3 hari', sum(1 for a_ in _fu_age_ if a_ < 3), '#12A150')]
+                        _foot_ = ('<div class="dlgw"><div class="dlg" style="font-weight:800;color:#0B1F4B">Umur Hot FU dari hari ini · total FU ' + f'{_nfu_:,}</div>'
+                                  + ''.join(f'<div class="dlg"><span class="dlgd" style="background:{c_}"></span><span class="dlgn">{l_}</span><span class="dlgv">{n_:,}</span><span class="dlgp">{(n_ / _nfu_ * 100.0 if _nfu_ else 0.0):.0f}%</span></div>' for l_, n_, c_ in _bk_)
+                                  + '<div style="font-size:11px;color:#64748B;line-height:1.3;margin-top:2px">umur = hari ini − tanggal input · 0–3 hari = kurang dari 3 hari</div></div>')
+                        pie_ = bsg_chart_donut('Status Hot Prospect', '', [('FU', _cnt_['FU'], '#2563EB'), ('Reject by Leasing', _cnt_['Reject by Leasing'], '#F59E0B'), ('STU', _cnt_['STU'], '#12A150'), ('Batal', _cnt_['Batal'], '#DC2626')], 'HOT', parts=True, keep_zero=True, foot_html=_foot_, foot_h=112)
+                        return [bar_, pie_]
+                    except Exception as _e_hc:
+                        st.caption(f'⚠️ Grafik Hot Prospect tidak dapat ditampilkan ({type(_e_hc).__name__}: {str(_e_hc)[:80]}).')
+                        return []
                 def _jb_growth_chart(df_x):
                     rws = []
                     for _, r_ in df_x.iterrows():
@@ -7354,11 +7400,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     _at_tot = f"{_tot_stu:,} | {int(r_tot_jb['NOTA']):,} | {int(r_tot_jb['TODAY']):,}"
                     c_tg = bsg_chart_rank('STU vs Target', '', tg_rws, ideal=_idl, parts=True, ascending=False, split='target', split_total=(_tot_stu, int(r_tot_jb['TARGET'])), split_a_txt=_at_tot, total=f'{_tot_pct:.1f}%', total_color=bsg_stat_color(_tot_pct, _idl, _idl * 0.85))
                     c_lm = bsg_chart_rank('STU vs Bulan Lalu', '', rws, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, ascending=False, split='lm', split_total=(_tot_stu, int(r_tot_jb['STU LM'])), split_a_txt=_at_tot, scale_max=max([r_['val'] for r_ in rws] + [115.0]), total=f'{_tot_lm - 100.0:+.1f}%', total_color=bsg_stat_color(_tot_lm, 100.0, 85.0))
-                    _r4 = [c_tg, c_lm]
-                    try:   # tinggi alami kolom kanan (2 baris kartu) → dipakai Kurva di kiri agar tinggi panel mengikuti isi grafik
-                        _h_ = [(c_[2] if c_ else 0) for c_ in _r4]
-                        _jb_rh['v'] = max(_h_)
-                    except Exception: _jb_rh['v'] = 0
+                    _r4 = [c_ for c_ in ([c_tg, c_lm] + _jb_hot_cards()) if c_]   # kiri → kanan: STU vs Target | STU vs Bulan Lalu | Hot Prospect harian | Status Hot Prospect
                     return _r4
                 def _jb_pies():
                     _fk_ = df_faktur_kontribusi if df_faktur_kontribusi is not None else df_faktur_all   # SEMUA dealer: hanya untuk menghitung kontribusi MDS
@@ -7375,12 +7417,12 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     for kt_ in ['JEMBER', 'BONDOWOSO', 'SITUBONDO', 'BANYUWANGI']:
                         pies_.append(_pie(fa_[fa_[COL_KOTA] == kt_], (fl_[fl_[COL_KOTA] == kt_] if COL_KOTA in fl_.columns else None), f'MDS — Kota {kt_.title()}', f'Kontribusi MDS terhadap total {kt_.title()}', 'STU'))
                     return [{'group': [c_ for c_ in pies_ if c_], 'cols': 5}]
-                def _jb_bottom():   # DASHBOARD DEALER: Kurva Pencapaian STU (target ideal vs realisasi + Forc Nota/7/3) tepat di bawah 4 grafik penjualan; pie kontribusi MDS hanya utk level dealer / Jember
+                def _jb_bottom():   # DASHBOARD DEALER: Kurva Pencapaian STU (target ideal vs realisasi + Forc Nota/7/3) satu baris penuh DI BAWAH 4 kotak (STU vs Target · STU vs LM · Hot Prospect harian · Status Hot Prospect); pie kontribusi MDS hanya utk level dealer / Jember
                     out_ = []
-                    c_cv = bsg_chart_curve(f'STU Kumulatif Harian — {_dd_lbl}', '', jb_f_c, bsg_num(r_tot_jb['TARGET']), tanggal_akhir, max_day_in_month, forc=None, df_lm=jb_f_l_full, extra=[('Forc 3', r_tot_jb.get('FORC 3'), '#DC2626', '8 3 2 3')], h=(max(110, min(380, int(_jb_rh['v']) - 140)) if _jb_rh['v'] else 380), parts=True)   # kurva 3 item: STU, Target, Forc 3
+                    c_cv = bsg_chart_curve(f'STU Kumulatif Harian — {_dd_lbl}', '', jb_f_c, bsg_num(r_tot_jb['TARGET']), tanggal_akhir, max_day_in_month, forc=None, df_lm=jb_f_l_full, extra=[('Forc 3', r_tot_jb.get('FORC 3'), '#DC2626', '8 3 2 3')], h=260, parts=True)   # kurva 3 item: STU, Target, Forc 3
                     if c_cv: out_.append(c_cv)
                     return out_
-                bsg_panel_table(df_jb, df_jb_full, kol_pj_jb, kol_nm_jb, '_pct', 'Jember_Penjualan_SIP_SENTRAL', jdl_jb, _jb_growth_chart, (df_jb,), layout='side2d', cap_header=_cap_jb, bottom_fn=_jb_bottom, bottom_cols='minmax(0,1fr)', chart_cols='repeat(2,minmax(0,1fr))', no_table=True, bottom_left=True, grid_cols='minmax(0,1fr) minmax(0,1.3fr)')   # urutan kiri → kanan: Kurva | STU vs Target | STU vs LM
+                bsg_panel_table(df_jb, df_jb_full, kol_pj_jb, kol_nm_jb, '_pct', 'Jember_Penjualan_SIP_SENTRAL', jdl_jb, _jb_growth_chart, (df_jb,), layout='stackmd', cap_header=_cap_jb, bottom_fn=_jb_bottom, bottom_cols='minmax(0,1fr)', chart_cols='repeat(4,minmax(0,1fr))', no_table=True, bottom_nocap=True)   # (kurva disembunyikan saat Copy/Download HD) baris 1: STU vs Target | STU vs LM | Hot Prospect harian | Status Hot Prospect · baris 2: Kurva STU (lebar penuh)
                 if _dd_lvl == 'dealer':   # pie kontribusi MDS (level Sub Area / semua dealer) dipindah ke bawah panel
                     _pie_g = _jb_pies()
                     if _pie_g: bsg_panel_charts('Kontribusi MDS', _pie_g[0]['group'], 'Jember_Kontribusi_MDS', chart_cols='repeat(5,minmax(0,1fr))')
