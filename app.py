@@ -3465,16 +3465,18 @@ _GV_CSS = """.gv-card{display:flex;flex-direction:column;flex:1 1 auto;box-sizin
 .gv-d.s{color:#DC2626}.gv-d.t{color:#F97316;font-weight:900}
 .gv-av{position:absolute;left:26px;right:0;border-top:2px dashed #DC2626;z-index:2;pointer-events:none}
 .gv-av span{position:absolute;right:0;top:-17px;background:#FFFFFF;color:#DC2626;font-size:10.5px;font-weight:800;padding:0 5px;border-radius:5px;border:1px solid #FCA5A5}
+.gv-tg{position:absolute;left:26px;right:0;border-top:2px dashed #7C3AED;z-index:2;pointer-events:none}
+.gv-tg span{position:absolute;left:0;top:-17px;background:#FFFFFF;color:#7C3AED;font-size:10.5px;font-weight:800;padding:0 5px;border-radius:5px;border:1px solid #C4B5FD}
 .gv-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0 26px;font-size:11px;font-weight:600;color:#475569}
 .gv-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 @keyframes gvup{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 """
 
-def _bsg_daily_bars(title, yr_, mo_, nd_, days_, note_, today_, none_tip, bar_cls='', leg_main='Review harian', leg_grad='linear-gradient(180deg,#60A5FA,#2563EB)', plus=True, leg_today='Hari ini', leg_acc=True, basis=230):
+def _bsg_daily_bars(title, yr_, mo_, nd_, days_, note_, today_, none_tip, bar_cls='', leg_main='Review harian', leg_grad='linear-gradient(180deg,#60A5FA,#2563EB)', plus=True, leg_today='Hari ini', leg_acc=True, basis=230, target_=None, target_lbl='target'):
     """Renderer grafik batang harian (tgl 1..akhir bulan) — dipakai Google Review & MYDR. days_ = per tanggal: None | (nilai, akumulasi?, tip_html).
     Lebar mengikuti kolom induk (flex), tinggi tetap. Return (inner, css, tinggi)."""
     vals_ = [d_[0] for d_ in days_ if d_ is not None]; has_ = bool(vals_)
-    mx_ = max([v_ for v_ in vals_ if v_ > 0] or [0]); mxe_ = max(mx_, 1)
+    mx_ = max([v_ for v_ in vals_ if v_ > 0] or [0]); mxe_ = int(-(-max(mx_, (target_ or 0), 1) // 1))   # skala memuat target harian bila ada
     stp_ = next((x_ for x_ in (1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000) if -(-mxe_ // x_) <= 5), 1000)
     top_ = stp_ * (-(-mxe_ // stp_))
     grid_ = ''.join(f'<div class="gv-gl{" z" if k_ == 0 else ""}" style="bottom:{k_ * stp_ / top_ * 100.0:.2f}%"><span>{k_ * stp_}</span></div>' for k_ in range(0, top_ // stp_ + 1))
@@ -3493,14 +3495,16 @@ def _bsg_daily_bars(title, yr_, mo_, nd_, days_, note_, today_, none_tip, bar_cl
         cols_.append(f'<div class="gv-c" data-tip="{_esc(tip_)}"><div class="gv-pl"><div class="gv-b {cls_b_}" style="height:{pct_:.2f}%;animation-delay:{min(i_, 31) * 14}ms"></div>{lab_}</div><div class="gv-d{cls_d_}">{dn_}</div></div>')
     n_days_ = len(vals_); grand_ = sum(vals_); avg_ = (grand_ / n_days_) if n_days_ else 0.0
     av_ = f'<div class="gv-av" style="bottom:calc(20px + (100% - 34px) * {min(max(avg_, 0.0), top_) / top_:.4f})"><span>rata-rata {avg_:.1f}</span></div>' if (has_ and avg_ > 0) else ''
+    tg_ln_ = f'<div class="gv-tg" style="bottom:calc(20px + (100% - 34px) * {min(max(float(target_), 0.0), top_) / top_:.4f})"><span>{_esc(target_lbl)} {float(target_):.1f}</span></div>' if (target_ and target_ > 0) else ''
     tot_txt_ = (f'{grand_:+,}' if plus else f'{grand_:,}') if has_ else 'n/a'
     tot_col_ = BSG_GRN if grand_ > 0 else ('#64748B' if (not has_ or grand_ == 0) else BSG_RED)
     leg_ = (f'<div class="gv-lg"><span><i style="background:{leg_grad}"></i>{leg_main}</span><span><i style="background:linear-gradient(180deg,#FDBA74,#F97316)"></i>{leg_today}</span>'
             + ('<span><i style="background:repeating-linear-gradient(135deg,#93C5FD 0 3px,#DBEAFE 3px 6px)"></i>Akumulasi (*)</span>' if leg_acc else '')
+            + ('<span><i style="display:inline-block;width:14px;height:0;border-top:2px dashed #7C3AED;background:none;border-radius:0;vertical-align:middle"></i>Target/hari</span>' if tg_ln_ else '')
             + '<span style="color:#DC2626">Tanggal merah = Minggu</span></div>')
     inner = (f'<div class="card gv-card"><div class="ttl-r"><div class="ttl">{_esc(title)}</div><div class="ttl-tot" style="color:{tot_col_}">{tot_txt_}</div></div>'
-             f'<div class="rk-note">{_esc(note_)}</div><div class="gv" style="--gvp:{int(basis)}px"><div class="gv-g">{grid_}</div><div class="gv-cs">{"".join(cols_)}</div>{av_}</div>{leg_}</div>')
-    return inner, _RANK_CSS + _GV_CSS, 56 + 34 + 14 + int(basis) + 20 + 34 + 16 + 12
+             f'<div class="rk-note">{_esc(note_)}</div><div class="gv" style="--gvp:{int(basis)}px"><div class="gv-g">{grid_}</div><div class="gv-cs">{"".join(cols_)}</div>{av_}{tg_ln_}</div>{leg_}</div>')
+    return inner, _RANK_CSS + _GV_CSS, 56 + 34 + 14 + int(basis) + 20 + 34 + 16 + 12 + (16 if tg_ln_ else 0)
 
 def bsg_chart_grev_bars(names):
     """Grafik batang 'Daily Google Review': tambahan review per tanggal (jumlah semua dealer pada panel). Sumber: riwayat tarikan Google Review."""
@@ -7333,7 +7337,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                 st.markdown(f'<div class="section-title">{jdl_jb}</div>', unsafe_allow_html=True)
                 _cap_jb = f'<div style="font-size:30px;font-weight:800;color:#4318FF;margin-bottom:4px;line-height:1.1;">DASHBOARD DEALER — {_dd_lbl} (1 s.d {tanggal_akhir} {periode_bulan_tahun})</div>' + ((_bm1_html + _bm2_html).replace('class="bmk-grid"', 'class="bmk-grid" style="grid-template-columns:repeat(7,minmax(0,1fr))"') + _bm3_html if _bm_slot is not None else '')   # kartu Benchmark KPI (2 baris) ikut tertangkap tombol Copy / Download HD
                 _jb_rh = {'v': 0}   # tinggi alami grafik kanan (diisi _jb_growth_chart, dibaca _jb_bottom)
-                def _jb_hot_cards():   # [grafik batang Hot Prospect harian, pie status Hot Prospect] untuk scope dashboard (dealer / koordinator / MDS); aturan status sama dgn tabel Hot Prospect
+                def _jb_hot_cards(tgt_stu=None):   # [grafik batang Hot Prospect harian, pie status Hot Prospect] untuk scope dashboard (dealer / koordinator / MDS); aturan status sama dgn tabel Hot Prospect
                     try:
                         import hashlib as _hl_, calendar as _cal_
                         _d_ = df_database_alldlr
@@ -7366,7 +7370,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                             if dn_ > last_: days_.append(None); continue
                             sd_ = _byd_.get(dn_, {}); n_ = sum(sd_.values())
                             days_.append((n_, False, f'<b>Tgl {dn_} {_ID_BULAN[mo_ - 1]}</b><br>Hot Prospect <b>{n_:,}</b>' + (('<br>' + ' · '.join(f'{o_} {sd_[o_]:,}' for o_ in HOT_HASIL_OPTS if sd_.get(o_))) if n_ else '')))
-                        bar_ = _bsg_daily_bars('Hot Prospect Harian', yr_, mo_, nd_, days_, f'{_ID_BULAN[mo_ - 1]} {yr_} · Hot Prospect per tanggal input · total {len(_recs_):,}', (yr_, mo_, last_), 'Belum ada Hot Prospect pada tanggal ini', leg_main='Hot Prospect', plus=False, leg_today='Tgl akhir periode', leg_acc=False, basis=170)
+                        bar_ = _bsg_daily_bars('Hot Prospect Harian', yr_, mo_, nd_, days_, f'{_ID_BULAN[mo_ - 1]} {yr_} · Hot Prospect per tanggal input · total {len(_recs_):,}', (yr_, mo_, last_), 'Belum ada Hot Prospect pada tanggal ini', leg_main='Hot Prospect', plus=False, leg_today='Tgl akhir periode', leg_acc=False, basis=170, target_=((float(tgt_stu) * 3.0 / 25.0) if (tgt_stu and tgt_stu > 0) else None), target_lbl='target')   # target Hot harian = Target STU × 3 ÷ 25
                         _cnt_ = {o_: sum(1 for _d2_, s2_, _a2_ in _recs_ if s2_ == o_) for o_ in HOT_HASIL_OPTS}
                         _fu_age_ = [a_ for _d3_, s3_, a_ in _recs_ if s3_ == 'FU']; _nfu_ = len(_fu_age_)   # umur Hot FU dihitung dari TANGGAL HARI INI
                         _bk_ = [('> 6 hari', sum(1 for a_ in _fu_age_ if a_ > 6), '#DC2626'), ('3 – 6 hari', sum(1 for a_ in _fu_age_ if 3 <= a_ <= 6), '#F59E0B'), ('0 – 3 hari', sum(1 for a_ in _fu_age_ if a_ < 3), '#12A150')]
@@ -7400,7 +7404,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     _at_tot = f"{_tot_stu:,} | {int(r_tot_jb['NOTA']):,} | {int(r_tot_jb['TODAY']):,}"
                     c_tg = bsg_chart_rank('STU vs Target', '', tg_rws, ideal=_idl, parts=True, ascending=False, split='target', split_total=(_tot_stu, int(r_tot_jb['TARGET'])), split_a_txt=_at_tot, total=f'{_tot_pct:.1f}%', total_color=bsg_stat_color(_tot_pct, _idl, _idl * 0.85))
                     c_lm = bsg_chart_rank('STU vs Bulan Lalu', '', rws, ideal=100.0, ideal_label='Sama dgn bln lalu', parts=True, ascending=False, split='lm', split_total=(_tot_stu, int(r_tot_jb['STU LM'])), split_a_txt=_at_tot, scale_max=max([r_['val'] for r_ in rws] + [115.0]), total=f'{_tot_lm - 100.0:+.1f}%', total_color=bsg_stat_color(_tot_lm, 100.0, 85.0))
-                    _r4 = [c_ for c_ in ([c_tg, c_lm] + _jb_hot_cards()) if c_]   # kiri → kanan: STU vs Target | STU vs Bulan Lalu | Hot Prospect harian | Status Hot Prospect
+                    _r4 = [c_ for c_ in ([c_tg, c_lm] + _jb_hot_cards(int(r_tot_jb['TARGET']))) if c_]   # kiri → kanan: STU vs Target | STU vs Bulan Lalu | Hot Prospect harian | Status Hot Prospect
                     return _r4
                 def _jb_pies():
                     _fk_ = df_faktur_kontribusi if df_faktur_kontribusi is not None else df_faktur_all   # SEMUA dealer: hanya untuk menghitung kontribusi MDS
