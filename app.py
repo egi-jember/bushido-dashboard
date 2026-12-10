@@ -895,7 +895,7 @@ window.pnCapCard=async function(mode,btn){
   else{dl();st.style.color='#12A150';st.textContent='✅ '+FN+'_Ulasan.jpg berhasil diunduh!';setTimeout(function(){st.textContent='';},4500);}
  }catch(e){var h=document.getElementById('hold');h.innerHTML='';h.style.width='';st.style.color='#DC2626';st.textContent='Gagal membuat gambar: '+e.message;}
 };
-window.pnCapData=async function(sel){var hold=document.getElementById('hold');hold.innerHTML='';var c=document.getElementById('pn').cloneNode(true);c.removeAttribute('id');c.classList.remove('narrow');c.classList.add('cap');
+window.pnCapData=async function(sel,nocap){var hold=document.getElementById('hold');hold.innerHTML='';var c=document.getElementById('pn').cloneNode(true);c.removeAttribute('id');c.classList.remove('narrow');c.classList.add('cap');if(nocap)c.classList.add('cap-btn');   /* nocap=1: sembunyikan bagian bertanda nocapb (kurva) seperti tombol Copy HD */
   if(sel){var br=c.querySelector('.pn-btnrow');if(br){while(br.nextSibling)br.nextSibling.remove();br.remove();}}   /* sel=1: hanya bagian di atas tombol (mis. SPK & Leasing → kartu batang STU · SPK · ACC% saja) */
   hold.appendChild(c);redrawCharts(c);fitTables(c);fitCards(c);c.querySelectorAll('.card').forEach(function(x){x.style.zoom='';});stretch(c);await svgFix(c);await new Promise(function(r){setTimeout(r,150);});var canvas=await html2canvas(hold,h2cO(hold));hold.innerHTML='';return canvas.toDataURL('image/jpeg',0.95);};
 })();</script></body></html>"""
@@ -1496,6 +1496,90 @@ def bsg_ppt_for_dealer(dealer, tpl_bytes=None):
     data, warn, slots = _ppt_build(src, S_d, S_k, S_c, slots_map, koor_tpl=has_koor)
     return dict(data=data, name=f"Review_{_ppt_san(dealer)}_Tgl{int(tanggal_akhir)}_{_ppt_san(periode_bulan_tahun)}.pptx", warn=warn, slots=slots, koor=(S_k['koor'] if S_k else None), counter=(S_c['koor'] if S_c else None))
 
+# ============ CREATE PPT 2: template JUMAT (JUMAT_TEMPLATE_PPT_DEALER_DENGAN_KOORDINATOR.pptx · 7 slide) ===============
+# Slide 1 cover (nama dealer) · 2 Dealer Condition (gambar panel Penjualan, tanpa kurva) · 3 Dealer Problem Review (kolom CONDITION koordinator & counter terlemah) ·
+# 4 Dealer Recruitment (kosong, diisi manual) · 5 Y-On Rating & Google Review (gambar panel rating; tabel manual) · 6 Dealer KPI (gambar Dashboard KPI dealer) · 7 Thank You.
+_TPL2_KOOR, _TPL2_NON = 'JUMAT_TEMPLATE_PPT_DEALER_DENGAN_KOORDINATOR.pptx', 'JUMAT_TEMPLATE_PPT_DEALER_NON_KOORDINATOR.pptx'   # NON bersifat opsional: bila tidak ada, template DENGAN_KOORDINATOR dipakai (baris koordinator diberi keterangan tidak ada)
+_PPT2_SLOTS = {2: ('panel', 'Jember_Penjualan_SIP_SENTRAL', 'dealer'), 5: ('panel', 'Registrasi_MYDR_', 'dealer'), 6: ('kpi', 'kpi', 'dealer')}
+
+def _ppt2_lines(r_):   # isi baris template: STU · IDEAL · LM | DB · HOT · DB QUALITY | SPK · ACC%   (r_ = baris bsg_focus_rows, angka SAMA dengan notif Ringkasan Perform Dealer)
+    _p = lambda lb, v: lb.replace(' ', '\u00a0') + '\u00a0:\u00a0' + v   # spasi tak terputus di dalam pasangan "label : nilai" → baris hanya putus di antara pasangan
+    return [' '.join([_p('STU', f"{int(r_['stu']):,}"), _p('IDEAL', f"{int(r_['idl']):,}"), _p('LM', f"{int(r_['stulm']):,}")]),
+            ' '.join([_p('DB', f"{int(r_['db']):,}"), _p('HOT', f"{int(r_['hot']):,}"), _p('DB QUALITY', f"{float(r_['dbq']):.1f}%")]),
+            ' '.join([_p('SPK', f"{int(r_['spk']):,}"), _p('ACC%', f"{float(r_['accp']):.1f}%")])]
+
+def _ppt2_fill_cell(cell, name, lines, empty_msg=None):
+    """Ganti teks placeholder (…SIAPA? dan baris berisi ??) TANPA mengubah format run / baris baru template."""
+    runs = [r_ for p_ in cell.text_frame.paragraphs for r_ in p_.runs]
+    name_r = next((r_ for r_ in runs if 'SIAPA' in r_.text.upper()), None); val_rs = [r_ for r_ in runs if '??' in r_.text]
+    if name_r is None: return False
+    name_r.text = empty_msg if empty_msg else (name or '-')
+    for k_, r_ in enumerate(val_rs): r_.text = '' if (empty_msg or k_ >= len(lines)) else lines[k_]
+    return True
+
+def _ppt2_fill_problem(shape, k_row, c_row, has_koor):
+    tbl = shape.table
+    for ri in range(1, len(tbl.rows)):
+        cell = tbl.cell(ri, 0); t_ = cell.text_frame.text.upper()
+        if 'KOORDINATOR' in t_: row_, msg_ = k_row, ('Tidak ada koordinator pada dealer / periode ini.' if not has_koor else _NO_DATA)
+        elif 'COUNTER' in t_: row_, msg_ = c_row, 'Tidak ada counter pada dealer / periode ini.'
+        else: continue
+        _ppt2_fill_cell(cell, (row_ or {}).get('n'), _ppt2_lines(row_) if row_ else [], None if row_ else msg_)
+
+def _ppt2_build(src, S_d, k_row, c_row, has_koor):
+    import io
+    from pptx import Presentation
+    prs = Presentation(io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src)
+    warn, dealer = [], S_d['dealer']
+    for i, sl in enumerate(prs.slides, 1):
+        shapes = list(_ppt_shapes(sl.shapes)); texts = [s_.text_frame.text.strip() for s_ in shapes if s_.has_text_frame]
+        try:
+            if i == 1:   # cover: teks besar (>= 47 pt) = nama dealer
+                for sh in shapes:
+                    if sh.has_text_frame and sh.text_frame.paragraphs[0].runs and (sh.text_frame.paragraphs[0].runs[0].font.size or 0) >= 600000: _ppt_set_text(sh, dealer, _ppt_title_size(dealer, 66, 5.0))
+        except Exception as e_: warn.append(f'Slide {i}: {type(e_).__name__}: {e_}')
+        for sh in shapes:
+            if not sh.has_table or _ppt_is_recruit(sh, texts): continue   # tabel Recruitment & tabel manual lain dibiarkan
+            try:
+                if sh.table.cell(0, 0).text_frame.text.strip().upper() != 'CONDITION': continue
+                _ppt2_fill_problem(sh, k_row, c_row, has_koor)
+            except Exception as e_: warn.append(f'Slide {i} (kolom Condition): {type(e_).__name__}: {e_}')
+    if k_row or c_row: warn.insert(0, 'ℹ️ Slide 3 memakai ' + (f"koordinator terlemah: {k_row['n']}" if k_row else '') + (' · ' if (k_row and c_row) else '') + (f"counter terlemah: {c_row['n']}" if c_row else '') + '.')
+    slots = _ppt_stub_slots(prs, {'dealer': S_d, 'koor': None, 'counter': None}, warn, _PPT2_SLOTS)
+    buf = io.BytesIO(); prs.save(buf)
+    return buf.getvalue(), warn, slots
+
+def bsg_ppt2_for_dealer(dealer, tpl_bytes=None):
+    """Bangun PPT 2 (template JUMAT) untuk satu dealer: cover, kolom CONDITION koordinator & counter terlemah, kotak gambar kosong (diisi di browser). Return dict(data, name, warn, slots, koor, counter)."""
+    S_d = _ppt_scope(dealer)
+    has_koor = any(not str(r_[_KN]).upper().startswith('COUNTER') for r_ in S_d['ent_p'])
+    src = tpl_bytes
+    if src is None:
+        for nm_ in ((_TPL2_KOOR,) if has_koor else (_TPL2_NON, _TPL2_KOOR)):
+            src = _ppt_find_template(nm_)
+            if src: break
+    if src is None: raise FileNotFoundError(f'File template {_TPL2_KOOR} tidak ditemukan. Letakkan di folder yang sama dengan app.py (root repo GitHub).')
+    def _weakest(counter):   # sama dengan CREATE PPT: baris pertama notif Ringkasan Perform Dealer (Fokus Koordinator / Perform Counter)
+        nl_ = S_d.get('notif_c' if counter else 'notif_k') or []
+        if nl_: return nl_[0]
+        c_ = [r_ for r_ in S_d['ent_p'] if str(r_[_KN]).upper().startswith('COUNTER') == counter]
+        return next(iter([r_ for r_ in c_ if r_['TARGET'] > 0] or c_), {}).get(_KN)
+    k_n, c_n = (_weakest(False) if has_koor else None), _weakest(True); k_row = c_row = None; w_ = []
+    try:
+        Fn_, Fnl_, Nn_, Dn_, Sn_, Snl_ = _ppt_notif_frames(dealer)
+        _fr = lambda n_: ((bsg_focus_rows('Koor', [n_], master_kpi_stu_target, Fn_, Fnl_, Nn_, Dn_, Sn_, Snl_, persen_desimal) or [None])[0] if n_ else None)
+        k_row, c_row = _fr(k_n), _fr(c_n)
+    except Exception as e_: w_.append(f'Angka CONDITION tidak dapat dihitung ({type(e_).__name__}: {str(e_)[:80]}) — isi manual.')
+    data, warn, slots = _ppt2_build(src, S_d, k_row, c_row, has_koor)
+    return dict(data=data, name=f"Jumat_Review_{_ppt_san(dealer)}_Tgl{int(tanggal_akhir)}_{_ppt_san(periode_bulan_tahun)}.pptx", warn=w_ + warn, slots=slots, koor=None, counter=None)
+
+def bsg_ppt2_job_start(dealer):
+    """CREATE PPT 2: susun PPT (Python), lalu satu tahap (dealer) agar panel Penjualan & Rating dirender dan dipotret; gambar KPI dibuat di tahap unduh."""
+    r_ = bsg_ppt2_for_dealer(dealer)
+    st.session_state.pop('ppt_final', None)
+    st.session_state['ppt_job'] = dict(dealer=dealer, name=r_['name'], pptx=base64.b64encode(r_['data']).decode(), warn=list(r_['warn']), slots=r_['slots'], koor=None, counter=None,
+                                       stages=['dealer'], idx=0, panels={}, orig_koor=st.session_state.get(f'dd_sel_koor_{dealer}_None'), v2=True)
+
 
 def bsg_kpi_capture_html(sel_dash):
     """HTML Dashboard KPI (tanpa tabel ranking) — sama dengan isi tombol Download JPG di menu DASHBOARD KPI."""
@@ -1573,7 +1657,7 @@ def bsg_ppt_job_step():
             kind = 'frag'
             try: html = bsg_kpi_capture_html(job['dealer']) if sl_['who'] == 'dealer' else bsg_entity_kpi_capture_html(job['koor'] if sl_['who'] == 'koor' else job['counter'])[1]
             except Exception as e_: html = None; job['warn'].append(f"Slide {sl_['slide']}: Dashboard KPI tidak dapat dibuat ({type(e_).__name__}: {str(e_)[:80]}) — gambar kosong.")
-        if html: items.append(dict(tag=f"slide {sl_['slide']}", media=sl_['media'], aspect=sl_['aspect'], kind=kind, html=html, sel=(1 if (kind == 'panel' and sl_['label'] in _PPT_PANEL_SEL) else 0)))
+        if html: items.append(dict(tag=f"slide {sl_['slide']}", media=sl_['media'], aspect=sl_['aspect'], kind=kind, html=html, sel=(1 if (kind == 'panel' and sl_['label'] in _PPT_PANEL_SEL) else 0), nocap=(1 if (job.get('v2') and kind == 'panel' and sl_['label'] == 'Jember_Penjualan_SIP_SENTRAL') else 0)))
     payload = json.dumps(dict(pptx=job['pptx'], name=job['name'], items=items), ensure_ascii=False).replace('</', '<\\/')
     st.session_state['ppt_final'] = dict(dealer=job['dealer'], payload=payload, warn=job['warn'])
     if job.get('orig_koor') is not None: st.session_state['ppt_restore'] = (f"dd_sel_koor_{job['dealer']}_None", job['orig_koor'])
@@ -1600,7 +1684,7 @@ async function run(){
    try{let url;
     if(it.kind==='panel'){const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-20000px;top:0;width:1500px;height:1400px;border:0;';f.srcdoc=it.html;document.body.appendChild(f);
      const good=await waitFor(()=>f.contentWindow&&f.contentWindow.pnCapData&&typeof f.contentWindow.html2canvas!=='undefined',25000);if(!good)throw new Error('panel tidak termuat');
-     await sleep(600);url=await f.contentWindow.pnCapData(it.sel||0);f.remove();}
+     await sleep(600);url=await f.contentWindow.pnCapData(it.sel||0,it.nocap||0);f.remove();}
     else{const h=document.getElementById('hold');h.innerHTML=it.html;await sleep(300);const c=await html2canvas(h.firstElementChild,h2cO(h.firstElementChild));h.innerHTML='';url=c.toDataURL('image/jpeg',0.95);}
     const out=await fit(url,it.aspect);zip.file(it.media.replace(/^\\//,''),out.split(',')[1],{base64:true});ok++;
    }catch(e){fail.push(it.tag+' ('+e.message+')');}}
@@ -7119,6 +7203,16 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     except ImportError as e_: _ppt_err = f'Library python-pptx belum terpasang: {e_}. Tambahkan `python-pptx` ke requirements.txt lalu reboot aplikasi.'
                     except FileNotFoundError as e_: _ppt_err = str(e_)
                     except Exception as e_: _ppt_err = f'Gagal membuat PPT: {type(e_).__name__}: {e_}'
+                if _ppt_err: st.error(_ppt_err)
+                else: st.rerun()
+            _ppt2_go = st.button('📑 CREATE PPT 2', key='btn_go_create_ppt2', type='primary', use_container_width=True, disabled=not _dd_picked or _job_on or _dd_grp is not None or _dd_dealer == 'SEMUA DEALER', help='Buat PowerPoint review (template JUMAT): cover, kolom CONDITION koordinator & counter terlemah, gambar Dealer Condition, Y-On Rating & Google Review, dan Dealer KPI. Slide Recruitment diisi manual.')
+            if _ppt2_go:
+                _ppt_err = None
+                with st.spinner(f'Menyiapkan PPT 2 {_dd_dealer}…'):
+                    try: bsg_ppt2_job_start(_dd_dealer)
+                    except ImportError as e_: _ppt_err = f'Library python-pptx belum terpasang: {e_}. Tambahkan `python-pptx` ke requirements.txt lalu reboot aplikasi.'
+                    except FileNotFoundError as e_: _ppt_err = str(e_)
+                    except Exception as e_: _ppt_err = f'Gagal membuat PPT 2: {type(e_).__name__}: {e_}'
                 if _ppt_err: st.error(_ppt_err)
                 else: st.rerun()
             _ppt_fin = st.session_state.get('ppt_final')
