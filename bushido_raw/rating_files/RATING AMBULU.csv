@@ -1,0 +1,9 @@
+Area,Group Dealer,Kode Dealer,Nama Dealer,Tipe Dealer,Tgl Transaksi,Order No,Nama Konsumen,Tgl Input Rating,Salesman/Teknisi,Score,Kebersihan Area Luar Dealer,Kebersihan Area Dalam (Showroom),Ketersediaan Unit Display,Sikap Salesman,Penjelasan Salesman,Respon Dealer,Comment
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,EA05005,SIP AMBULU,3S,07/12/2026,EA05005-26120008,ITA KUMALA SARI,10/12/2026,NICKY LINTANG PERTIWI,5,1,1,1,1,1,1,Sangat puas dengan pelayanannya
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,EA05005,SIP AMBULU,3S,07/12/2026,EA05005-26120007,DIMAS WAHYU PERMANA,10/12/2026,ACHMAD EFENDI,5,1,1,1,1,0,0,Pelayanan baik
+,,,,,,,,,,,,
+,,,,,,,,,,Qty Puas,="2",="2",="2",="2",="1",="1",
+,,,,,,,,,,Qty Tidak Puas,="0",="0",="0",="0",="0",="0",
+,,,,,,,,,,Total Respondent,="2",="2",="2",="2",="2",="2",
+,,,,,,,,,,% Puas,="100.0",="100.0",="100.0",="100.0",="50.0",="50.0",
+,,,,,,,,,,% Tidak Puas,="0",="0",="0",="0",="0",="0",
