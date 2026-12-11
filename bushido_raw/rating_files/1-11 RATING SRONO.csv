@@ -1,0 +1,10 @@
+Area,Group Dealer,Kode Dealer,Nama Dealer,Tipe Dealer,Tgl Transaksi,Order No,Nama Konsumen,Tgl Input Rating,Salesman/Teknisi,Score,Kebersihan Area Luar Dealer,Kebersihan Area Dalam (Showroom),Ketersediaan Unit Display,Sikap Salesman,Penjelasan Salesman,Respon Dealer,Comment
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,ED05005,SIP SRONO,3S,03/12/2026,ED05005-26120011,DINO PRAYOGI,06/12/2026,ERWINSYAH,5,0,1,1,0,0,1,
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,ED05005,SIP SRONO,3S,04/12/2026,ED05005-26120017,BAYU KURNIAWAN ,07/12/2026,ERWINSYAH,5,1,1,1,0,1,1,
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,ED05005,SIP SRONO,3S,05/12/2026,ED05005-26120023,HIMATUL ALIYAH,10/12/2026,SITI NURJANAH,5,0,0,0,1,1,1,
+,,,,,,,,,,,,
+,,,,,,,,,,Qty Puas,="1",="2",="2",="1",="2",="3",
+,,,,,,,,,,Qty Tidak Puas,="0",="0",="0",="0",="0",="0",
+,,,,,,,,,,Total Respondent,="3",="3",="3",="3",="3",="3",
+,,,,,,,,,,% Puas,="33.3",="66.7",="66.7",="33.3",="66.7",="100.0",
+,,,,,,,,,,% Tidak Puas,="0",="0",="0",="0",="0",="0",
