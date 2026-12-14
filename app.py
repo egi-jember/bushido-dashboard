@@ -3772,7 +3772,7 @@ def parse_date_cols(df):
 def normalize_leasing_val(val):
     s = clean_str(val)
     if not s or s in ['NAN', 'NONE', '-']: return ''
-    if s in ['CASH', 'TUNAI', 'KSM MANDIRI', 'KSMBCA', 'MICROFINANCE INDO MOBILE FINANCE INDONESIA'] or any(k in s for k in ['MICROFINANCE', 'KSM MANDIRI', 'KSMBCA', 'KSM BCA', 'CASH', 'TUNAI']): return 'CASH'
+    if s in ['CASH', 'TUNAI', 'KSM MANDIRI', 'KSMBCA', 'MICROFINANCE INDO MOBILE FINANCE INDONESIA'] or s.startswith('KSM') or any(k in s for k in ['MICRO', 'KSM MANDIRI', 'KSMBCA', 'KSM BCA', 'KSMMDR', 'KSM MDR', 'CASH', 'TUNAI']): return 'CASH'   # KSM (Mandiri/BCA/singkatan KSMMDR) & Microfinance (termasuk MICROIMFI) = bukan kredit leasing → CASH; dicek SEBELUM IMFI/BAF agar MICROIMFI tidak terhitung IMFI
     if s in ['ADIRA', 'ADIRA FINANCE'] or 'ADIRA' in s: return 'ADIRA'
     if s in ['BAF', 'BUSSAN AUTO FINANCE'] or any(k in s for k in ['BAF', 'BUSSAN']): return 'BAF'
     if s in ['SOF', 'SUMMIT OTO FINANCE'] or any(k in s for k in ['SOF', 'SUMMIT', 'OTO MULTIARTHA']): return 'SOF'
