@@ -6162,11 +6162,34 @@ def render_entity_kpi_dashboard(kind, entities, title_txt, sel_key, date_lbl, da
     render_table_image_buttons(f'cap_dashboard_kpi_{kind}', f'Dashboard_KPI_{lbl}_{sel}_Tgl_{tanggal_akhir}', standalone_html=cap_e)
 
 
+def _nota_lsg_norm(nm, kd):
+    """Leasing baris NOTA → BAF/ADIRA/SOF/IMFI/OTHERS/CASH ('' bila kosong). Utama: kolom 'Nama Leasing' (nama lengkap); cadangan: 'Kode Leasing' (CSR = tunai)."""
+    v_ = normalize_leasing_val(nm)
+    if v_ == '':
+        k_ = clean_str(kd)
+        v_ = 'CASH' if k_ == 'CSR' else normalize_leasing_val(kd)
+    return v_
+
+def _nota_leasing_rows(path_nota_, dealer_fn, only_dealers, month, year, day_to):
+    """Baris NOTA bulan ini (tgl 1 s.d day_to) milik dealer 'only_dealers' + leasing ternormalisasi.
+    Return DataFrame[Dealer_Map_Leasing, Leasing_Faktur_Clean] (nama kolom sama dgn Faktur agar bisa digabung); kosong bila file/kolom tidak tersedia."""
+    try:
+        if not path_nota_: return pd.DataFrame()
+        d_ = _nota_base(path_nota_, get_file_mtime(path_nota_)).copy()
+        cdn_ = 'Nama Dealer' if 'Nama Dealer' in d_.columns else ('Dealer' if 'Dealer' in d_.columns else None)
+        cl_ = next((c_ for c_ in d_.columns if str(c_).strip().upper() == 'NAMA LEASING'), None)
+        ck_ = next((c_ for c_ in d_.columns if str(c_).strip().upper() == 'KODE LEASING'), None)
+        if not cdn_ or cl_ is None or 'bulan' not in d_.columns: return pd.DataFrame()
+        d_ = d_[(d_['bulan'] == month) & (d_['tahun'] == year) & (d_['hari'] >= 1) & (d_['hari'] <= day_to)]
+        if d_.empty: return pd.DataFrame()
+        out_ = pd.DataFrame({'Dealer_Map_Leasing': d_[cdn_].map(lookup_dealer_name).map(dealer_fn).values,
+                             'Leasing_Faktur_Clean': [_nota_lsg_norm(a_, b_) for a_, b_ in zip(d_[cl_].values, (d_[ck_].values if ck_ is not None else [''] * len(d_)))]})
+        return out_[out_['Dealer_Map_Leasing'].isin(only_dealers)].reset_index(drop=True)
+    except Exception: return pd.DataFrame()
+
 def bsg_render_stu_per_leasing_faktur():
     """STU PER LEASING — FAKTUR (semua dealer) — kini di tab STU › Analisa & Action Plan."""
-    jdl_stu_lsg_fak = f'STU PER LEASING — FAKTUR (1 s.d {tanggal_akhir} {periode_bulan_tahun} vs Bulan Lalu)'
-    st.markdown(f'<div class="section-title">{jdl_stu_lsg_fak}</div>', unsafe_allow_html=True)
-
+    jdl_stu_lsg_fak = f'STU PER LEASING — FAKTUR (1 s.d {tanggal_akhir} {periode_bulan_tahun} vs Bulan Lalu)'   # judul diganti di bawah bila SIP memakai NOTA
     AREA_DEALERS_STU_LEASING = [
         ('JEMBER', ['SENTRAL YAMAHA JEMBER', 'SIP AMBULU', 'SIP BALUNG', 'SIP GAJAH MADA', 'SIP KEBONSARI', 'SIP RAMBIPUJI', 'SIP SUMBERSARI', 'SIP TRUNOJOYO', 'INDO PERKASA JEMBER', 'INDO PERKASA KENCONG', 'SUMBER MAS MOTOR']),
         ('BONDOWOSO', ['SIP BONDOWOSO', 'SIP NANGKAAN']),
@@ -6193,6 +6216,12 @@ def bsg_render_stu_per_leasing_faktur():
         df_fa['Dealer_Map_Leasing'] = df_fa[dlr_col_fa].apply(match_dealer_stu_leasing)
         fa_curr = df_fa[(df_fa['bulan'] == current_month) & (df_fa['tahun'] == current_year) & (df_fa['hari'] >= 1) & (df_fa['hari'] <= tanggal_akhir)] if 'bulan' in df_fa.columns else pd.DataFrame()
         fa_lm = df_fa[(df_fa['bulan'] == last_month) & (df_fa['tahun'] == last_month_year) & (df_fa['hari'] >= 1) & (df_fa['hari'] <= tanggal_akhir_lm)] if 'bulan' in df_fa.columns else pd.DataFrame()
+        _sip_dlr = [d_ for d_ in ALL_28_DEALERS if d_.startswith('SIP ')]   # SIP grup: STU BULAN INI diambil dari file NOTA (bulan lalu tetap Faktur / closing)
+        _nota_sip = _nota_leasing_rows(path_nota, match_dealer_stu_leasing, _sip_dlr, current_month, current_year, tanggal_akhir)
+        if not _nota_sip.empty:
+            fa_curr = pd.concat([(fa_curr[~fa_curr['Dealer_Map_Leasing'].isin(_sip_dlr)][['Dealer_Map_Leasing', 'Leasing_Faktur_Clean']] if not fa_curr.empty else pd.DataFrame(columns=['Dealer_Map_Leasing', 'Leasing_Faktur_Clean'])), _nota_sip], ignore_index=True)
+            jdl_stu_lsg_fak = f'STU PER LEASING — SIP: NOTA · LAINNYA: FAKTUR (1 s.d {tanggal_akhir} {periode_bulan_tahun} vs Bulan Lalu Faktur)'
+        st.markdown(f'<div class="section-title">{jdl_stu_lsg_fak}</div>', unsafe_allow_html=True)
         KREDIT_CATS = ['BAF', 'ADIRA', 'SOF', 'IMFI', 'OTHERS']
 
         def calc_stu_per_leasing_row(label_row, dealer_subset):   # dealer_subset=None → seluruh baris Faktur (semua dealer + sub dealer)
@@ -6245,7 +6274,9 @@ def bsg_render_stu_per_leasing_faktur():
 
         kol_stu_per_lsg = ['NAMA DEALER', 'BCS', 'BAF', 'BAF LM', 'ADIRA', 'ADIRA LM', 'SOF', 'SOF LM', 'IMFI', 'IMFI LM', 'OTHERS', 'OTHERS LM', 'KREDIT', 'KREDIT LM', 'CASH', 'CASH LM', 'TOTAL', 'TOTAL LM']
         render_compact_html_table(pd.DataFrame(item_rows_stu_lsg), pd.DataFrame(full_rows_stu_lsg), kol_stu_per_lsg, 'NAMA DEALER', '_baf_grw', key_suffix=f'STU_Per_Leasing_Tgl_{tanggal_akhir}', header_labels=kol_stu_per_lsg, ultra_compact=True, title_text=jdl_stu_lsg_fak)
-    else: st.warning('⚠️ File Faktur belum tersedia. Silakan unggah file Faktur di menu **📁 UPLOAD FILE**.')
+    else:
+        st.markdown(f'<div class="section-title">{jdl_stu_lsg_fak}</div>', unsafe_allow_html=True)
+        st.warning('⚠️ File Faktur belum tersedia. Silakan unggah file Faktur di menu **📁 UPLOAD FILE**.')
 
 
 # ============ RUNNING TEXT (pesan dari admin/SPV, tampil di atas dropdown dealer) ============
