@@ -6162,6 +6162,10 @@ def render_entity_kpi_dashboard(kind, entities, title_txt, sel_key, date_lbl, da
     render_table_image_buttons(f'cap_dashboard_kpi_{kind}', f'Dashboard_KPI_{lbl}_{sel}_Tgl_{tanggal_akhir}', standalone_html=cap_e)
 
 
+def _nota_grp_dealers():
+    """Grup SIP (STU bulan ini diambil dari file NOTA): semua dealer berawalan 'SIP ' + SENTRAL YAMAHA JEMBER."""
+    return [d_ for d_ in ALL_28_DEALERS if d_.startswith('SIP ') or d_.strip().upper() == 'SENTRAL YAMAHA JEMBER']
+
 def _nota_lsg_norm(nm, kd):
     """Leasing baris NOTA → BAF/ADIRA/SOF/IMFI/OTHERS/CASH ('' bila kosong). Utama: kolom 'Nama Leasing' (nama lengkap); cadangan: 'Kode Leasing' (CSR = tunai)."""
     v_ = normalize_leasing_val(nm)
@@ -6216,11 +6220,11 @@ def bsg_render_stu_per_leasing_faktur():
         df_fa['Dealer_Map_Leasing'] = df_fa[dlr_col_fa].apply(match_dealer_stu_leasing)
         fa_curr = df_fa[(df_fa['bulan'] == current_month) & (df_fa['tahun'] == current_year) & (df_fa['hari'] >= 1) & (df_fa['hari'] <= tanggal_akhir)] if 'bulan' in df_fa.columns else pd.DataFrame()
         fa_lm = df_fa[(df_fa['bulan'] == last_month) & (df_fa['tahun'] == last_month_year) & (df_fa['hari'] >= 1) & (df_fa['hari'] <= tanggal_akhir_lm)] if 'bulan' in df_fa.columns else pd.DataFrame()
-        _sip_dlr = [d_ for d_ in ALL_28_DEALERS if d_.startswith('SIP ')]   # SIP grup: STU BULAN INI diambil dari file NOTA (bulan lalu tetap Faktur / closing)
+        _sip_dlr = _nota_grp_dealers()   # SIP grup (SIP* + Sentral Yamaha Jember): STU BULAN INI diambil dari file NOTA (bulan lalu tetap Faktur / closing)
         _nota_sip = _nota_leasing_rows(path_nota, match_dealer_stu_leasing, _sip_dlr, current_month, current_year, tanggal_akhir)
         if not _nota_sip.empty:
             fa_curr = pd.concat([(fa_curr[~fa_curr['Dealer_Map_Leasing'].isin(_sip_dlr)][['Dealer_Map_Leasing', 'Leasing_Faktur_Clean']] if not fa_curr.empty else pd.DataFrame(columns=['Dealer_Map_Leasing', 'Leasing_Faktur_Clean'])), _nota_sip], ignore_index=True)
-            jdl_stu_lsg_fak = f'STU PER LEASING — SIP: NOTA · LAINNYA: FAKTUR (1 s.d {tanggal_akhir} {periode_bulan_tahun} vs Bulan Lalu Faktur)'
+            jdl_stu_lsg_fak = f'STU PER LEASING — SIP GRUP: NOTA · LAINNYA: FAKTUR (1 s.d {tanggal_akhir} {periode_bulan_tahun} vs Bulan Lalu Faktur)'
         st.markdown(f'<div class="section-title">{jdl_stu_lsg_fak}</div>', unsafe_allow_html=True)
         KREDIT_CATS = ['BAF', 'ADIRA', 'SOF', 'IMFI', 'OTHERS']
 
@@ -6456,7 +6460,9 @@ def _jb_read_nota(path_x, mt_x, lk_mt_x=0.0):   # lk_mt_x = waktu ubah Data Look
     cdn_x = 'Nama Dealer' if 'Nama Dealer' in df_r.columns else ('Dealer' if 'Dealer' in df_r.columns else None)
     if not cdn_x: return pd.DataFrame()
     df_r[cdn_x] = df_r[cdn_x].map(lookup_dealer_name)
-    df_r = df_r[df_r[cdn_x].apply(_jb_ok)].copy(); df_r['_jb'] = df_r[cdn_x].astype(str).str.strip().str.upper()
+    df_r = df_r[df_r[cdn_x].apply(_jb_ok)].copy(); df_r['_jb'] = df_r[cdn_x].astype(str).str.strip().str.upper(); df_r['_dlr0'] = df_r['_jb']   # _dlr0 = dealer asli (tetap walau _jb diganti kunci koor/salesman)
+    _cl_n = next((c_ for c_ in df_r.columns if str(c_).strip().upper() == 'NAMA LEASING'), None); _ck_n = next((c_ for c_ in df_r.columns if str(c_).strip().upper() == 'KODE LEASING'), None)
+    df_r['Leasing_Faktur_Clean'] = ([_nota_lsg_norm(a_, b_) for a_, b_ in zip(df_r[_cl_n].values, (df_r[_ck_n].values if _ck_n is not None else [''] * len(df_r)))] if _cl_n is not None else '')   # leasing NOTA → STU per leasing dari Nota
     df_r = assign_koor_and_sales(assign_type_from_lookup(df_r, mapping_type_lookup, mapping_type_lookup_nospace, None), tracker=None)   # Koordinator & Type Motor dari Data Lookup
     return df_r
 
@@ -7173,7 +7179,7 @@ elif menu_pilihan == DEALER_TAB:
         st.info('ℹ️ File Faktur belum diunggah / belum terbaca. Unggah di menu 📁 UPLOAD FILE.')
     else:
         _jf = df_faktur_all[df_faktur_all['Nama Dealer'].apply(_jb_ok)].copy()
-        _jf['_jb'] = _jf['Nama Dealer'].astype(str).str.strip().str.upper()
+        _jf['_jb'] = _jf['Nama Dealer'].astype(str).str.strip().str.upper(); _jf['_dlr0'] = _jf['_jb']
         _jf_unf = _jf.copy()
         # ---- Dropdown DASHBOARD DEALER: Dealer → Koordinator / Counter → Salesman ----
         _dd_ALL_K, _dd_ALL_S = 'ALL (SEMUA KOOR / COUNTER)', 'ALL (SEMUA SALESMAN)'
@@ -8072,6 +8078,15 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
 
             with jt_sl:
                 # ---- 5. ANALISA SPK DAN LEASING (paling bawah Dashboard Dealer) — tabel dihapus, diganti kartu STU vs LM per leasing ----
+                jb_f_c_sl, _sl_src_nota = jb_f_c, False   # STU bulan ini untuk panel SPK & Leasing: dealer grup SIP dari NOTA, dealer lain tetap dari FAKTUR; bulan lalu tetap FAKTUR
+                try:
+                    _NG_ = {d_.strip().upper() for d_ in _nota_grp_dealers()}
+                    if jb_n_c is not None and not jb_n_c.empty and {'Leasing_Faktur_Clean', '_dlr0', '_jb'}.issubset(jb_n_c.columns):
+                        _nt_ = jb_n_c[jb_n_c['_dlr0'].isin(_NG_)]
+                        if not _nt_.empty:
+                            _fk_ = jb_f_c[~jb_f_c['_dlr0'].isin(_NG_)] if (jb_f_c is not None and not jb_f_c.empty and '_dlr0' in jb_f_c.columns) else (jb_f_c.iloc[0:0] if jb_f_c is not None else pd.DataFrame())
+                            jb_f_c_sl, _sl_src_nota = pd.concat([_fk_, _nt_], ignore_index=True, sort=False), True
+                except Exception: jb_f_c_sl, _sl_src_nota = jb_f_c, False
                 jdl_jb_sl = f'5. ANALISA SPK DAN LEASING — {_dd_scope} (1 s.d {tanggal_akhir} {periode_bulan_tahun})'
                 _jb_sep(jdl_jb_sl)
                 _jb_sl_l = df_spk_alldlr.copy() if (df_spk_alldlr is not None and not df_spk_alldlr.empty and 'Nama_Dealer_SPK' in df_spk_alldlr.columns and 'hari' in df_spk_alldlr.columns) else pd.DataFrame()
@@ -8092,8 +8107,8 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     return {_NM_COL: label, 'SPK': spk_n, 'SPK LM': spk_lm, 'GRW': f'{grw_:.2f}%', 'OPEN SPK': opn_n, 'ACC %': f'{acc_p_:.2f}%', 'ACC': acc_n, 'STU KREDIT': kredit_n,
                             'SPK BAF': _spk_l('BAF'), 'STU BAF': _stu_l('BAF'), 'SPK ADIRA': _spk_l('ADIRA'), 'STU ADIRA': _stu_l('ADIRA'), 'SPK SOF': _spk_l('SOF'), 'FAKTUR SOF': _stu_l('SOF'), '_acc_val': acc_p_}
                 def _jb_sl_sub(d_x, nm_x, col_x): return d_x[d_x[col_x] == nm_x] if (d_x is not None and not d_x.empty and col_x in d_x.columns) else pd.DataFrame()
-                rows_sl_jb = [_jb_sl_row(n_, _jb_sl_sub(_jb_sp, n_.strip().upper(), '_jbk'), _jb_sl_sub(_jb_sl_l, n_.strip().upper(), '_jbk'), _jb_sl_sub(jb_f_c, n_.strip().upper(), '_jb')) for n_ in _jb_names]
-                tot_sl_jb = _jb_sl_row(_dd_tot, (_jb_sp[_jb_sp['_jbk'].isin(_jb_up)] if not _jb_sp.empty else pd.DataFrame()), (_jb_sl_l[_jb_sl_l['_jbk'].isin(_jb_up)] if not _jb_sl_l.empty else pd.DataFrame()), (jb_f_c[jb_f_c['_jb'].isin(_jb_up)] if (jb_f_c is not None and not jb_f_c.empty and '_jb' in jb_f_c.columns) else pd.DataFrame()))
+                rows_sl_jb = [_jb_sl_row(n_, _jb_sl_sub(_jb_sp, n_.strip().upper(), '_jbk'), _jb_sl_sub(_jb_sl_l, n_.strip().upper(), '_jbk'), _jb_sl_sub(jb_f_c_sl, n_.strip().upper(), '_jb')) for n_ in _jb_names]
+                tot_sl_jb = _jb_sl_row(_dd_tot, (_jb_sp[_jb_sp['_jbk'].isin(_jb_up)] if not _jb_sp.empty else pd.DataFrame()), (_jb_sl_l[_jb_sl_l['_jbk'].isin(_jb_up)] if not _jb_sl_l.empty else pd.DataFrame()), (jb_f_c_sl[jb_f_c_sl['_jb'].isin(_jb_up)] if (jb_f_c_sl is not None and not jb_f_c_sl.empty and '_jb' in jb_f_c_sl.columns) else pd.DataFrame()))
                 df_sl_jb_i = pd.DataFrame(rows_sl_jb)
                 df_sl_jb_f = pd.concat([df_sl_jb_i, pd.DataFrame([tot_sl_jb])], ignore_index=True)
                 kol_sl_jb = [_NM_COL, 'SPK', 'SPK LM', 'GRW', 'OPEN SPK', 'ACC %', 'ACC', 'STU KREDIT', 'SPK BAF', 'STU BAF', 'SPK ADIRA', 'STU ADIRA', 'SPK SOF', 'FAKTUR SOF']
@@ -8138,7 +8153,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                         out_.append(bsg_chart_rank(f'ACC% per Leasing — {_dd_totname}' if lb_ == 'TOTAL AREA' else f'ACC% per Leasing — {lb_}', 'Disetujui ÷ (disetujui + ditolak)', rows_, ideal=50.0, parts=True, total=f'{tp_:.1f}%', total_color=bsg_stat_color(tp_, 50.0, 42.5)))
                     return {'group': [c_ for c_ in out_ if c_], 'cols': 5}
                 def _jb_sl_gf(up_):
-                    f_c_ = jb_f_c[jb_f_c['_jb'].isin(up_)] if (jb_f_c is not None and not jb_f_c.empty and up_) else pd.DataFrame()
+                    f_c_ = jb_f_c_sl[jb_f_c_sl['_jb'].isin(up_)] if (jb_f_c_sl is not None and not jb_f_c_sl.empty and up_) else pd.DataFrame()
                     f_l_ = jb_f_l[jb_f_l['_jb'].isin(up_)] if (jb_f_l is not None and not jb_f_l.empty and up_) else pd.DataFrame()
                     return f_c_, f_l_
                 def _jb_sl_kredit(d_):   # faktur kredit = leasing bukan CASH / kosong
@@ -8169,7 +8184,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     for k_, ttl_ in [('BAF', 'STU BAF'), ('ADIRA', 'STU ADIRA'), ('SOF', 'STU SOF'), ('KREDIT', 'STU KREDIT'), ('TOTAL', 'STU TOTAL')]:
                         r_lm = []
                         for n_ in names_:
-                            u_ = n_.strip().upper(); s_ = _n(_jb_sl_sub(jb_f_c, u_, '_jb'), k_); l_ = _n(_jb_sl_sub(jb_f_l, u_, '_jb'), k_)
+                            u_ = n_.strip().upper(); s_ = _n(_jb_sl_sub(jb_f_c_sl, u_, '_jb'), k_); l_ = _n(_jb_sl_sub(jb_f_l, u_, '_jb'), k_)
                             if l_ > 0: r_lm.append({'name': n_, 'val': s_ / l_ * 100.0, 'a': s_, 'b': l_, 'label': f'{s_ / l_ * 100.0 - 100.0:+.1f}%', 'extra': f'{l_:,}→{s_:,}', 'tip': f"<b>{_esc(n_)}</b><br>{ttl_}: {s_:,} vs bulan lalu {l_:,}<br>Selisih <b>{s_ - l_:+,}</b> unit<br>Kenaikan <b>{s_ / l_ * 100.0 - 100.0:+.1f}%</b>"})
                             else: r_lm.append({'name': n_, 'val': -1.0, 'a': s_, 'b': 0, 'label': 'n/a', 'extra': f'0→{s_:,}', 'tip': f"<b>{_esc(n_)}</b><br>{ttl_}: {s_:,} · tidak ada pembanding bulan lalu"})
                         tot_s, tot_l = _n(fc_all, k_), _n(fl_all, k_); lm_p = (tot_s / tot_l * 100.0) if tot_l > 0 else 100.0
@@ -8234,7 +8249,7 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                           '<button class="btn" onclick="pnCap(\'jpg\',1)">📥 Download JPG</button><span id="st2"></span></div>')
                     return (h_, '.cap .pn-btnrow{display:none}', 44)
                 bsg_panel_table(df_sl_jb_i, df_sl_jb_f, kol_sl_jb, _NM_COL, '_acc_val', 'Jember_Analisa_SPK_Leasing', jdl_jb_sl, _jb_sl_stu_charts, (), layout='stackm', chart_cols='repeat(5,minmax(0,1fr))', bottom_fn=lambda: [_jb_sl_spk_lm(), _jb_sl_acc_lm(), _jb_sl_cap_btn(), _jb_sl_stu_pies(), _jb_sl_pies(), _jb_sl_acc()], bottom_cols='minmax(0,1fr)', no_table=True)   # tabel dihapus → 5 kartu STU vs LM → donut kontribusi leasing → ACC% per leasing → donut STU kredit
-                st.caption('ℹ️ STU BAF / ADIRA / SOF / KREDIT / TOTAL = jumlah faktur bulan ini vs bulan lalu pada periode yang sama (1 s.d ' + str(tanggal_akhir) + '); angka di tengah = persen STU ÷ STU bulan lalu, judul kartu = pertumbuhan total. STU KREDIT = faktur non-cash; STU TOTAL = semua faktur. ACC % = Disetujui ÷ (Disetujui + Ditolak). SPK per leasing dari file SPK; STU per leasing dari file Faktur.')
+                st.caption('ℹ️ STU BAF / ADIRA / SOF / KREDIT / TOTAL = jumlah faktur bulan ini vs bulan lalu pada periode yang sama (1 s.d ' + str(tanggal_akhir) + '); angka di tengah = persen STU ÷ STU bulan lalu, judul kartu = pertumbuhan total. STU KREDIT = faktur non-cash; STU TOTAL = semua faktur. ACC % = Disetujui ÷ (Disetujui + Ditolak). SPK per leasing dari file SPK; STU per leasing dari file Faktur' + ('; khusus bulan ini, dealer grup SIP (SIP* + Sentral Yamaha Jember) diambil dari file Nota (1 baris Nota = 1 STU), bulan lalu tetap Faktur.' if _sl_src_nota else '.'))
 
                 # ---- 6. FILTER LEASING → DONUT ACC BY DP & STU KREDIT BY TYPE ----
                 _JB_LSG_OPT = ['ALL LEASING', 'BAF', 'ADIRA', 'SOF', 'IMFI']
@@ -8334,9 +8349,9 @@ al();setInterval(al,600);}catch(e){}})();</script>""", height=0)   # tombol CREA
                     for t_ in _JB_TY: r_[f'STU {t_}'] = int((tg_ == t_).sum())
                     r_['_tot'] = sum(r_[f'STU {t_}'] for t_ in _JB_TY)
                     return r_
-                _jb_fk = lambda n_x: jb_f_c[jb_f_c['_jb'] == n_x.strip().upper()] if (jb_f_c is not None and not jb_f_c.empty and '_jb' in jb_f_c.columns) else pd.DataFrame()
+                _jb_fk = lambda n_x: jb_f_c_sl[jb_f_c_sl['_jb'] == n_x.strip().upper()] if (jb_f_c_sl is not None and not jb_f_c_sl.empty and '_jb' in jb_f_c_sl.columns) else pd.DataFrame()
                 df_ty_jb_i = pd.DataFrame([_jb_ty_row(n_, _jb_fk(n_)) for n_ in _jb_names])
-                _jb_fk_t = jb_f_c[jb_f_c['_jb'].isin(_jb_up)] if (jb_f_c is not None and not jb_f_c.empty and '_jb' in jb_f_c.columns) else pd.DataFrame()
+                _jb_fk_t = jb_f_c_sl[jb_f_c_sl['_jb'].isin(_jb_up)] if (jb_f_c_sl is not None and not jb_f_c_sl.empty and '_jb' in jb_f_c_sl.columns) else pd.DataFrame()
                 df_ty_jb_f = pd.concat([df_ty_jb_i, pd.DataFrame([_jb_ty_row(_dd_tot, _jb_fk_t)])], ignore_index=True)
                 kol_ty_jb = [_NM_COL] + [f'STU {t_}' for t_ in _JB_TY]
                 _jb_fl_ty = lambda n_x: jb_f_l[jb_f_l['_jb'] == n_x.strip().upper()] if (jb_f_l is not None and not jb_f_l.empty and '_jb' in jb_f_l.columns) else pd.DataFrame()
