@@ -6162,6 +6162,15 @@ def render_entity_kpi_dashboard(kind, entities, title_txt, sel_key, date_lbl, da
     render_table_image_buttons(f'cap_dashboard_kpi_{kind}', f'Dashboard_KPI_{lbl}_{sel}_Tgl_{tanggal_akhir}', standalone_html=cap_e)
 
 
+# Daftar dealer per area untuk tabel STU PER LEASING — level modul agar bisa dipakai fungsi bantu (_nota_grp_dealers) dan panel SPK & Leasing
+AREA_DEALERS_STU_LEASING = [
+    ('JEMBER', ['SENTRAL YAMAHA JEMBER', 'SIP AMBULU', 'SIP BALUNG', 'SIP GAJAH MADA', 'SIP KEBONSARI', 'SIP RAMBIPUJI', 'SIP SUMBERSARI', 'SIP TRUNOJOYO', 'INDO PERKASA JEMBER', 'INDO PERKASA KENCONG', 'SUMBER MAS MOTOR']),
+    ('BONDOWOSO', ['SIP BONDOWOSO', 'SIP NANGKAAN']),
+    ('SITUBONDO', ['SIP BESUKI', 'SIP PANJI', 'KARUNIA PUTRA MOTOR / SIT']),
+    ('BANYUWANGI', ['SIP A. YANI', 'SIP GIRI', 'SIP SIAGA', 'SIP SOBO', 'SIP SRONO', 'AMIN MOTOR BANYUWANGI', 'AMIN MOTOR GENTENG', 'BUDI JAYA MOTOR (BWI)', 'BUDI JAYA MOTOR/ PHJ', 'INDO PERKASA', 'INDO PERKASA CLURING', 'KARUNIA MOTOR (JJG)', 'KARUNIA MOTOR (RGJ)'])
+]
+ALL_28_DEALERS = [d for _, d_list in AREA_DEALERS_STU_LEASING for d in d_list]
+
 def _nota_grp_dealers():
     """Grup SIP (STU bulan ini diambil dari file NOTA): semua dealer berawalan 'SIP ' + SENTRAL YAMAHA JEMBER."""
     return [d_ for d_ in ALL_28_DEALERS if d_.startswith('SIP ') or d_.strip().upper() == 'SENTRAL YAMAHA JEMBER']
@@ -6194,13 +6203,6 @@ def _nota_leasing_rows(path_nota_, dealer_fn, only_dealers, month, year, day_to)
 def bsg_render_stu_per_leasing_faktur():
     """STU PER LEASING — FAKTUR (semua dealer) — kini di tab STU › Analisa & Action Plan."""
     jdl_stu_lsg_fak = f'STU PER LEASING — FAKTUR (1 s.d {tanggal_akhir} {periode_bulan_tahun} vs Bulan Lalu)'   # judul diganti di bawah bila SIP memakai NOTA
-    AREA_DEALERS_STU_LEASING = [
-        ('JEMBER', ['SENTRAL YAMAHA JEMBER', 'SIP AMBULU', 'SIP BALUNG', 'SIP GAJAH MADA', 'SIP KEBONSARI', 'SIP RAMBIPUJI', 'SIP SUMBERSARI', 'SIP TRUNOJOYO', 'INDO PERKASA JEMBER', 'INDO PERKASA KENCONG', 'SUMBER MAS MOTOR']),
-        ('BONDOWOSO', ['SIP BONDOWOSO', 'SIP NANGKAAN']),
-        ('SITUBONDO', ['SIP BESUKI', 'SIP PANJI', 'KARUNIA PUTRA MOTOR / SIT']),
-        ('BANYUWANGI', ['SIP A. YANI', 'SIP GIRI', 'SIP SIAGA', 'SIP SOBO', 'SIP SRONO', 'AMIN MOTOR BANYUWANGI', 'AMIN MOTOR GENTENG', 'BUDI JAYA MOTOR (BWI)', 'BUDI JAYA MOTOR/ PHJ', 'INDO PERKASA', 'INDO PERKASA CLURING', 'KARUNIA MOTOR (JJG)', 'KARUNIA MOTOR (RGJ)'])
-    ]
-    ALL_28_DEALERS = [d for _, d_list in AREA_DEALERS_STU_LEASING for d in d_list]
 
     def match_dealer_stu_leasing(val):
         s = clean_str(val)
