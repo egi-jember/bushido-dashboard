@@ -1,0 +1,10 @@
+Area,Group Dealer,Kode Dealer,Nama Dealer,Tipe Dealer,Tgl Transaksi,Order No,Nama Konsumen,Tgl Input Rating,Salesman/Teknisi,Score,Kebersihan Area Luar Dealer,Kebersihan Area Dalam (Showroom),Ketersediaan Unit Display,Sikap Salesman,Penjelasan Salesman,Respon Dealer,Comment
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,EA05007,SIP RAMBIPUJI,3S,02/12/2026,EA05007-26120001,AHMAD AINUL YAQIN,17/12/2026,LAILI NISFIATURROHMAH,5,1,1,1,1,1,1,Mantap
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,EA05007,SIP RAMBIPUJI,3S,07/12/2026,EA05007-26120002,LATIFAH,17/12/2026,LAILI NISFIATURROHMAH,5,1,1,1,1,1,1,
+MD JEMBER,RODASAKTI SURYAMEGAH PT.,EA05007,SIP RAMBIPUJI,3S,14/12/2026,EA05007-26120007,FERA,17/12/2026,LAILI NISFIATURROHMAH,5,1,1,1,1,1,1,Mantap
+,,,,,,,,,,,,
+,,,,,,,,,,Qty Puas,="3",="3",="3",="3",="3",="3",
+,,,,,,,,,,Qty Tidak Puas,="0",="0",="0",="0",="0",="0",
+,,,,,,,,,,Total Respondent,="3",="3",="3",="3",="3",="3",
+,,,,,,,,,,% Puas,="100.0",="100.0",="100.0",="100.0",="100.0",="100.0",
+,,,,,,,,,,% Tidak Puas,="0",="0",="0",="0",="0",="0",
